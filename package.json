@@ -1,42 +1,19 @@
 {
-  "name": "eventman-phi-assign",
+  "name": "eventman",
   "version": "1.0.0",
-  "description": "EventMan - Reactive Django Event Management System",
-  "main": "index.js",
+  "description": "EventMan - Event Management System",
+  "private": true,
   "scripts": {
-    "dev": "tailwindcss -i ./static/src/input.css -o ./static/dist/output.css --watch",
-    "build": "tailwindcss -i ./static/src/input.css -o ./static/dist/output.css --minify",
-    "vercel-build": "npm run build",
-    "test": "python manage.py test"
+    "dev:css": "bunx @tailwindcss/cli -i ./static/src/input.css -o ./static/dist/output.css --watch",
+    "build:css": "bunx @tailwindcss/cli -i ./static/src/input.css -o ./static/dist/output.css --minify",
+    "build:ts": "bun build ./static/src/ts/app.ts --outfile ./static/dist/app.js --target browser --minify",
+    "typecheck": "bunx tsc --noEmit",
+    "build": "bun run typecheck && bun run build:css && bun run build:ts"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/MushfiqPlabon/EventMan-Phi-Assign.git"
-  },
-  "keywords": [
-    "django",
-    "event-management",
-    "tailwind",
-    "htmx",
-    "vercel",
-    "reactive"
-  ],
-  "author": "",
-  "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/MushfiqPlabon/EventMan-Phi-Assign/issues"
-  },
-  "homepage": "https://github.com/MushfiqPlabon/EventMan-Phi-Assign#readme",
   "devDependencies": {
-    "autoprefixer": "^10.4.21",
-    "postcss": "^8.5.6",
-    "tailwindcss": "^3.4.17"
-  },
-  "engines": {
-    "node": ">=16.x",
-    "npm": ">=8.x"
-  },
-  "dependencies": {
-    "tailwindcss-animate": "^1.0.7"
+    "@tailwindcss/cli": "^4.0.0",
+    "@tailwindcss/forms": "^0.5.10",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.0"
   }
 }
