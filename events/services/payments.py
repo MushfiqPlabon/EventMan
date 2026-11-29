@@ -238,12 +238,7 @@ class PaymentService:
             payment.gateway_val_id = val_id
             payment.save(update_fields=["status", "gateway_val_id", "modified"])
 
-            transaction.on_commit(
-                lambda: self._notifier.send_attendance_confirmation(
-                    payment.user, event, is_paid=True
-                )
-            )
-
+        self._notifier.send_attendance_confirmation(payment.user, event, is_paid=True)
         event.refresh_from_db()
         return PaymentValidationResult(success=True, payment=payment, event=event)
 

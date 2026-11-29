@@ -1,193 +1,236 @@
+"""Tests for atomic, idempotent SSLCommerz checkout, callbacks, and IPN webhooks."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from decimal import Decimal
+from typing import TYPE_CHECKING
+from unittest.mock import MagicMock, patch
+
 import pytest
-from django.contrib.auth import get_user_model
+from django.core import mail
+from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
+from model_bakery import baker
+from sslcommerz_python_api.exceptions import SSLCommerzAPIError, SSLCommerzValidationError
+from sslcommerz_python_api.models import PaymentResponse, ValidationResponse
 
-from events.models import Payment
-from events.tests.factories import CategoryFactory, EventFactory, UserFactory
+from events.models import Event, Payment
 
-User = get_user_model()
-
-
-@pytest.fixture
-def user():
-    return UserFactory()
-
-
-@pytest.fixture
-def category():
-    return CategoryFactory()
+if TYPE_CHECKING:
+    from django.contrib.auth.models import User
 
 
 @pytest.fixture
-def event(user, category):
-    return EventFactory(
-        organizer=user, category=category, ticket_price=100.00, tickets_sold=0
+def paid_event(organizer_user: User) -> Event:
+    return baker.make(
+        Event,
+        name="Paid Conference",
+        organizer=organizer_user,
+        date=timezone.localdate() + timedelta(days=7),
+        ticket_price=Decimal("500.00"),
+        tickets_sold=0,
+        status=Event.Status.PUBLISHED,
     )
 
 
-@pytest.fixture
-def sslcommerz_mock(mocker):
-    mock_sslcz = mocker.patch("events.views.SSLCOMMERZ").return_value
-    mock_sslcz.createSession.return_value = {
-        "status": "SUCCESS",
-        "GatewayPageURL": "https://sandbox.sslcommerz.com/gwprocess/v4/url.php?am=123",
-    }
-    mock_sslcz.validationResponse.return_value = True
-    return mock_sslcz
-
-
-@pytest.fixture
-def config_mock(mocker):
-    mock_config = mocker.patch("events.views.config")
-    mock_config.side_effect = lambda key, default=None, cast=None: {
-        "SSLCOMMERZ_STORE_ID": "test_store_id",
-        "SSLCOMMERZ_STORE_PASS": "test_store_pass",
-        "SSLCOMMERZ_IS_SANDBOX": True,
-    }.get(key, default)
-    return mock_config
-
-
 @pytest.mark.django_db
-def test_initiate_payment_authenticated_success(
-    client, user, event, sslcommerz_mock, config_mock
-):
-    client.force_login(user)
-    sslcommerz_mock.createSession.return_value = {
-        "status": "SUCCESS",
-        "GatewayPageURL": "https://sandbox.sslcommerz.com/gwprocess/v4/url.php?am=123",
-    }
-    response = client.post(reverse("initiate_payment", kwargs={"pk": event.pk}))
+def test_initiate_payment_success_and_gateway_failure(
+    client: Client,
+    participant_user: User,
+    paid_event: Event,
+    settings: object,
+) -> None:
+    settings.SSLCOMMERZ_STORE_ID = "store_1"  # type: ignore[attr-defined]
+    settings.SSLCOMMERZ_STORE_PASS = "pass_1"  # type: ignore[attr-defined]
+    client.force_login(participant_user)
 
-    assert Payment.objects.count() == 1
-    payment = Payment.objects.first()
-    assert payment.user == user
-    assert payment.event == event
-    assert payment.amount == event.ticket_price
-    assert payment.status == "Pending"
+    mock_gateway = MagicMock()
+    mock_gateway.initiate_payment.return_value = PaymentResponse(
+        status="SUCCESS",
+        session_key="sess_123",
+        gateway_url="https://sandbox.sslcommerz.com/gwprocess/v4/pay",
+    )
 
-    sslcommerz_mock.createSession.assert_called_once()
-    assert response.status_code == 302  # Redirect
-    assert response.url == "https://sandbox.sslcommerz.com/gwprocess/v4/url.php?am=123"
+    with patch("events.services.payments.SSLCommerzService.create", return_value=mock_gateway):
+        response = client.post(reverse("initiate_payment", kwargs={"pk": paid_event.pk}))
 
-
-@pytest.mark.django_db
-def test_initiate_payment_unauthenticated(client, event):
-    response = client.post(reverse("initiate_payment", kwargs={"pk": event.pk}))
     assert response.status_code == 302
-    assert "/accounts/login/" in response.url
+    assert response.headers["Location"] == "https://sandbox.sslcommerz.com/gwprocess/v4/pay"
+    payment = Payment.objects.get(user=participant_user, event=paid_event)
+    assert payment.status == Payment.Status.PENDING
+    assert payment.transaction_id.startswith("txn_")
+
+    mock_gateway.initiate_payment.side_effect = SSLCommerzAPIError("Timeout")
+    with patch("events.services.payments.SSLCommerzService.create", return_value=mock_gateway):
+        fail_resp = client.post(reverse("initiate_payment", kwargs={"pk": paid_event.pk}))
+    assert fail_resp.status_code == 302
+    assert Payment.objects.filter(status=Payment.Status.FAILED).count() == 1
 
 
 @pytest.mark.django_db
-def test_payment_success_valid(client, user, event, sslcommerz_mock, config_mock):
+def test_payment_success_and_ipn_are_idempotent_without_csrf(
+    client: Client,
+    participant_user: User,
+    paid_event: Event,
+    settings: object,
+) -> None:
+    settings.SSLCOMMERZ_STORE_ID = "store_1"  # type: ignore[attr-defined]
+    settings.SSLCOMMERZ_STORE_PASS = "pass_1"  # type: ignore[attr-defined]
     payment = Payment.objects.create(
-        user=user,
-        event=event,
-        amount=event.ticket_price,
-        status="Pending",
-        transaction_id="test_tran_id",
+        user=participant_user,
+        event=paid_event,
+        amount=Decimal("500.00"),
+        currency="BDT",
+        transaction_id="txn_idempotent_1",
+        status=Payment.Status.PENDING,
     )
-    initial_tickets_sold = event.tickets_sold
 
-    response = client.post(
-        reverse("payment_success"), {"tran_id": payment.transaction_id}
+    mock_gateway = MagicMock()
+    mock_gateway.validate_transaction.return_value = ValidationResponse(
+        status="VALIDATED",
+        data={
+            "tran_id": payment.transaction_id,
+            "amount": "500.00",
+            "currency": "BDT",
+        },
     )
+
+    with patch("events.services.payments.SSLCommerzService.create", return_value=mock_gateway):
+        success_resp = client.post(
+            reverse("payment_success"),
+            {"tran_id": payment.transaction_id, "val_id": "val_abc"},
+        )
+        ipn_resp = client.post(
+            reverse("payment_ipn"),
+            {"tran_id": payment.transaction_id, "val_id": "val_abc"},
+        )
+
+    assert success_resp.status_code == 200
+    assert ipn_resp.status_code == 200
+    assert ipn_resp.content.decode() == "IPN Processed"
 
     payment.refresh_from_db()
-    event.refresh_from_db()
-
-    assert payment.status == "Valid"
-    assert event.tickets_sold == initial_tickets_sold + 1
-    assert user in event.participants.all()
-    assert response.status_code == 200
-    assert "payment_success.html" in [t.name for t in response.templates]
+    paid_event.refresh_from_db()
+    assert payment.status == Payment.Status.VALID
+    assert payment.gateway_val_id == "val_abc"
+    assert paid_event.tickets_sold == 1
+    assert paid_event.participants.filter(pk=participant_user.pk).exists()
+    assert len(mail.outbox) == 1
 
 
 @pytest.mark.django_db
-def test_payment_success_invalid_validation(
-    client, user, event, sslcommerz_mock, config_mock
-):
+def test_payment_validation_rejects_amount_mismatch_and_gateway_errors(
+    client: Client,
+    participant_user: User,
+    paid_event: Event,
+    settings: object,
+) -> None:
+    settings.SSLCOMMERZ_STORE_ID = "store_1"  # type: ignore[attr-defined]
+    settings.SSLCOMMERZ_STORE_PASS = "pass_1"  # type: ignore[attr-defined]
     payment = Payment.objects.create(
-        user=user,
-        event=event,
-        amount=event.ticket_price,
-        status="Pending",
-        transaction_id="test_tran_id",
-    )
-    sslcommerz_mock.validationResponse.return_value = False
-
-    response = client.post(
-        reverse("payment_success"), {"tran_id": payment.transaction_id}
+        user=participant_user,
+        event=paid_event,
+        amount=Decimal("500.00"),
+        currency="BDT",
+        transaction_id="txn_tampered",
+        status=Payment.Status.PENDING,
     )
 
+    mock_gateway = MagicMock()
+    mock_gateway.validate_transaction.return_value = ValidationResponse(
+        status="VALIDATED",
+        data={
+            "tran_id": payment.transaction_id,
+            "amount": "10.00",
+            "currency": "BDT",
+        },
+    )
+
+    with patch("events.services.payments.SSLCommerzService.create", return_value=mock_gateway):
+        resp = client.post(
+            reverse("payment_ipn"),
+            {"tran_id": payment.transaction_id, "val_id": "val_tampered"},
+        )
+    assert resp.status_code == 400
     payment.refresh_from_db()
-    event.refresh_from_db()
+    paid_event.refresh_from_db()
+    assert payment.status == Payment.Status.FAILED
+    assert paid_event.tickets_sold == 0
 
-    assert payment.status == "Pending"  # Should not change
-    assert event.tickets_sold == 0  # Should not increment
-    assert user not in event.participants.all()
-    assert response.status_code == 302
-    assert response.url == reverse("event_list")
+    mock_gateway.verify_ipn.side_effect = SSLCommerzValidationError("Bad signature")
+    p2 = Payment.objects.create(
+        user=participant_user,
+        event=paid_event,
+        amount=Decimal("500.00"),
+        currency="BDT",
+        transaction_id="txn_bad_sig",
+        status=Payment.Status.PENDING,
+    )
+    with patch("events.services.payments.SSLCommerzService.create", return_value=mock_gateway):
+        sig_resp = client.post(
+            reverse("payment_ipn"),
+            {
+                "tran_id": p2.transaction_id,
+                "val_id": "val_sig",
+                "verify_key": "tran_id",
+                "verify_sign": "bogus",
+            },
+        )
+    assert sig_resp.status_code == 400
 
 
 @pytest.mark.django_db
-def test_payment_fail(client, user, event, config_mock):
-    payment = Payment.objects.create(
-        user=user,
-        event=event,
-        amount=event.ticket_price,
-        status="Pending",
-        transaction_id="test_tran_id",
+def test_payment_fail_never_overwrites_valid_payment(
+    client: Client,
+    participant_user: User,
+    paid_event: Event,
+) -> None:
+    valid_payment = Payment.objects.create(
+        user=participant_user,
+        event=paid_event,
+        amount=Decimal("500.00"),
+        currency="BDT",
+        transaction_id="txn_already_valid",
+        status=Payment.Status.VALID,
+    )
+    pending_payment = Payment.objects.create(
+        user=participant_user,
+        event=paid_event,
+        amount=Decimal("500.00"),
+        currency="BDT",
+        transaction_id="txn_still_pending",
+        status=Payment.Status.PENDING,
     )
 
-    response = client.post(reverse("payment_fail"), {"tran_id": payment.transaction_id})
+    client.post(reverse("payment_fail"), {"tran_id": valid_payment.transaction_id})
+    client.post(reverse("payment_fail"), {"tran_id": pending_payment.transaction_id})
 
-    payment.refresh_from_db()
-    assert payment.status == "Failed"
-    assert response.status_code == 200
-    assert "payment_fail.html" in [t.name for t in response.templates]
+    valid_payment.refresh_from_db()
+    pending_payment.refresh_from_db()
+    assert valid_payment.status == Payment.Status.VALID
+    assert pending_payment.status == Payment.Status.FAILED
 
 
 @pytest.mark.django_db
-def test_payment_ipn_valid(client, user, event, sslcommerz_mock, config_mock):
-    payment = Payment.objects.create(
-        user=user,
-        event=event,
-        amount=event.ticket_price,
-        status="Pending",
-        transaction_id="test_tran_id",
+def test_checkout_blocks_free_events_and_existing_owners(
+    client: Client,
+    organizer_user: User,
+    participant_user: User,
+    paid_event: Event,
+) -> None:
+    free_event = baker.make(
+        Event,
+        organizer=organizer_user,
+        date=timezone.localdate() + timedelta(days=3),
+        ticket_price=Decimal("0.00"),
+        status=Event.Status.PUBLISHED,
     )
-    initial_tickets_sold = event.tickets_sold
+    client.force_login(participant_user)
+    assert client.get(reverse("event_checkout", kwargs={"pk": free_event.pk})).status_code == 404
 
-    response = client.post(reverse("payment_ipn"), {"tran_id": payment.transaction_id})
-
-    payment.refresh_from_db()
-    event.refresh_from_db()
-
-    assert payment.status == "Valid"
-    assert event.tickets_sold == initial_tickets_sold + 1
-    assert user in event.participants.all()
-    assert response.status_code == 200
-    assert response.content.decode() == "IPN Processed"
-
-
-@pytest.mark.django_db
-def test_payment_ipn_invalid(client, user, event, sslcommerz_mock, config_mock):
-    payment = Payment.objects.create(
-        user=user,
-        event=event,
-        amount=event.ticket_price,
-        status="Pending",
-        transaction_id="test_tran_id",
-    )
-    sslcommerz_mock.validationResponse.return_value = False
-
-    response = client.post(reverse("payment_ipn"), {"tran_id": payment.transaction_id})
-
-    payment.refresh_from_db()
-    event.refresh_from_db()
-
-    assert payment.status == "Pending"  # Should not change
-    assert event.tickets_sold == 0  # Should not increment
-    assert user not in event.participants.all()
-    assert response.status_code == 200
-    assert response.content.decode() == "IPN Received"
+    paid_event.participants.add(participant_user)
+    resp = client.get(reverse("event_checkout", kwargs={"pk": paid_event.pk}))
+    assert resp.status_code == 302
+    assert resp.headers["Location"] == reverse("event_detail", kwargs={"pk": paid_event.pk})

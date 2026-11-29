@@ -1,49 +1,44 @@
-from decimal import Decimal
-from unittest import mock
+"""Tests for the hardened populate_demo_data management command."""
+
+from __future__ import annotations
+
+from typing import Any
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.core.files.storage import Storage
 from django.core.management import call_command
+from django.core.management.base import CommandError
 
-from events.models import Category, Event, Payment, Profile
+from events.models import Category, Event, Payment
 
 User = get_user_model()
 
 
 @pytest.mark.django_db
-def test_populate_demo_data_command(mocker):
-    # Mock requests.get to prevent actual image downloads
-    mock_response = mock.Mock()
-    mock_response.status_code = 200
-    mock_response.content = b"dummy_image_content"
-    mocker.patch("requests.get", return_value=mock_response)
+def test_populate_demo_data_blocks_production_and_missing_passwords(settings: Any) -> None:
+    settings.DEBUG = False
+    with pytest.raises(CommandError, match="DEBUG=False"):
+        call_command("populate_demo_data", "--skip-images")
 
-    # Mock ImageField.save to prevent actual file system operations
-    mocker.patch.object(Storage, "save", return_value="mock_file_path.jpg")
+    settings.DEBUG = True
+    settings.DEMO_ADMIN_PASSWORD = ""
+    settings.DEMO_ORGANIZER_PASSWORD = ""
+    settings.DEMO_PARTICIPANT_PASSWORD = ""
+    with pytest.raises(CommandError, match="Missing required demo password"):
+        call_command("populate_demo_data", "--skip-images")
 
-    call_command("populate_demo_data")
 
-    # Assertions for Users
-    assert User.objects.count() == 6
-    assert User.objects.filter(username="admin", is_superuser=True).exists()
-    assert User.objects.filter(username="organizer").exists()
-    assert User.objects.filter(username="participant").exists()
+@pytest.mark.django_db
+def test_populate_demo_data_creates_idempotent_records(settings: Any) -> None:
+    settings.DEBUG = True
+    settings.DEMO_ADMIN_PASSWORD = "Adm1n!DemoPassword"
+    settings.DEMO_ORGANIZER_PASSWORD = "Org4nizer!DemoPassword"
+    settings.DEMO_PARTICIPANT_PASSWORD = "Part1cipant!DemoPassword"
 
-    # Assertions for Profiles (should be created automatically for each user)
-    assert Profile.objects.count() == 6
+    call_command("populate_demo_data", "--skip-images")
+    call_command("populate_demo_data", "--skip-images")
 
-    # Assertions for Categories
-    assert Category.objects.count() == 5
-    assert Category.objects.filter(name="Conference").exists()
-
-    # Assertions for Events
-    assert Event.objects.count() == 5
-    future_tech_summit = Event.objects.get(name="Future Tech Summit")
-    assert future_tech_summit.ticket_price == Decimal("99.99")
-    assert future_tech_summit.participants.count() == 2
-
-    # Assertions for Payments
-    assert Payment.objects.count() == 7  # Based on the command's logic
-    assert Payment.objects.filter(event__name="Future Tech Summit").count() == 2
-    assert Payment.objects.filter(event__name="DjangoCon 2024").count() == 3
+    assert User.objects.count() == 3
+    assert Category.objects.count() == 4
+    assert Event.objects.count() == 2
+    assert Payment.objects.filter(status=Payment.Status.VALID).count() == 1
