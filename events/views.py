@@ -1,807 +1,719 @@
-import json
+"""Class-based views with strict RBAC, Django 6.0 template partials, and HTMX."""
 
-from braces.views import GroupRequiredMixin, SuperuserRequiredMixin
-from decouple import config
+from __future__ import annotations
+
+import json
+from typing import TYPE_CHECKING, Any, cast
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.contrib.auth.views import (PasswordChangeDoneView,
-                                       PasswordChangeView)
-from django.core.mail import send_mail
-from django.db import models
-from django.db.models import Count, Q
-from django.http import HttpResponse, JsonResponse
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.messages.views import SuccessMessageMixin
+from django.core.paginator import Page, Paginator
+from django.db import DatabaseError, connection
+from django.db.models import Count, Q, QuerySet
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
-from django.utils import timezone
-from django.views.decorators.http import require_http_methods
-from django.views.generic import (CreateView, DeleteView, DetailView, ListView,
-                                  TemplateView, UpdateView, View)
-from django_filters.views import FilterView
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_exempt
+from django.views.generic import (
+    CreateView,
+    DeleteView,
+    DetailView,
+    FormView,
+    ListView,
+    TemplateView,
+    UpdateView,
+    View,
+)
 
-from .constants import UserGroups
-from .filters import CategoryFilter, EventFilter
-from .forms.contact_form import ContactForm
-from .forms.forms import CategoryForm, EventForm, EventSearchForm, ProfileForm
-from .models import Category, Event, Payment, Profile
-from .payment_utils import payment_handler
-from .redis_utils import redis_client
+from events.forms import CategoryForm, ContactForm, EventForm, ProfileForm
+from events.models import Category, Event, Payment, Profile
+from events.permissions import (
+    AdminRequiredMixin,
+    EventOwnerOrAdminMixin,
+    OrganizerRequiredMixin,
+    RoleService,
+)
+from events.services import (
+    AnalyticsService,
+    AttendanceService,
+    NotificationDeliveryError,
+    NotificationService,
+    PaidEventRSVPNotAllowedError,
+    PaymentService,
+)
+
+if TYPE_CHECKING:
+    from django.contrib.auth.models import User as AuthUser
+
+    _ContactBase = SuccessMessageMixin[ContactForm]
+    _ContactFormView = FormView[ContactForm]
+    _EventListBase = ListView[Event]
+    _EventDetailBase = DetailView[Event]
+    _EventCreateMsg = SuccessMessageMixin[EventForm]
+    _EventCreateView = CreateView[Event, EventForm]
+    _EventUpdateMsg = SuccessMessageMixin[EventForm]
+    _EventUpdateView = UpdateView[Event, EventForm]
+    _EventDeleteMsg = SuccessMessageMixin[Any]
+    _EventDeleteView = DeleteView[Event, Any]
+    _CategoryListBase = ListView[Category]
+    _CategoryCreateMsg = SuccessMessageMixin[CategoryForm]
+    _CategoryCreateView = CreateView[Category, CategoryForm]
+    _CategoryUpdateMsg = SuccessMessageMixin[CategoryForm]
+    _CategoryUpdateView = UpdateView[Category, CategoryForm]
+    _CategoryDeleteMsg = SuccessMessageMixin[Any]
+    _CategoryDeleteView = DeleteView[Category, Any]
+    _ProfileDetailBase = DetailView[Profile]
+    _ProfileUpdateMsg = SuccessMessageMixin[ProfileForm]
+    _ProfileUpdateView = UpdateView[Profile, ProfileForm]
+    _ParticipantListBase = ListView[AuthUser]
+else:
+    _ContactBase = SuccessMessageMixin
+    _ContactFormView = FormView
+    _EventListBase = ListView
+    _EventDetailBase = DetailView
+    _EventCreateMsg = SuccessMessageMixin
+    _EventCreateView = CreateView
+    _EventUpdateMsg = SuccessMessageMixin
+    _EventUpdateView = UpdateView
+    _EventDeleteMsg = SuccessMessageMixin
+    _EventDeleteView = DeleteView
+    _CategoryListBase = ListView
+    _CategoryCreateMsg = SuccessMessageMixin
+    _CategoryCreateView = CreateView
+    _CategoryUpdateMsg = SuccessMessageMixin
+    _CategoryUpdateView = UpdateView
+    _CategoryDeleteMsg = SuccessMessageMixin
+    _CategoryDeleteView = DeleteView
+    _ProfileDetailBase = DetailView
+    _ProfileUpdateMsg = SuccessMessageMixin
+    _ProfileUpdateView = UpdateView
+    _ParticipantListBase = ListView
 
 User = get_user_model()
 
-
-# Contact View
-def contact_view(request):
-    if request.method == "POST":
-        form = ContactForm(request.POST)
-        if form.is_valid():
-            name = form.cleaned_data["name"]
-            email = form.cleaned_data["email"]
-            subject = form.cleaned_data["subject"]
-            message = form.cleaned_data["message"]
-
-            full_message = f"Name: {name}\nEmail: {email}\n\n{message}"
-
-            try:
-                send_mail(
-                    subject,  # Email subject
-                    full_message,  # Email body
-                    settings.DEFAULT_FROM_EMAIL,  # From email
-                    [config("CONTACT_EMAIL", default="admin@eventman.com")],  # To email
-                    fail_silently=False,
-                )
-                messages.success(request, "Your message has been sent successfully!")
-                return redirect("contact")  # Redirect to the contact page (GET request)
-            except Exception as e:
-                messages.error(request, f"There was an error sending your message: {e}")
-    else:
-        form = ContactForm()
-    return render(request, "contact.html", {"form": form})
+STATIC_PAGES: dict[str, tuple[str, str]] = {
+    "about": ("About Us", "pages/about.html"),
+    "features": ("Features", "pages/features.html"),
+    "security": ("Security", "pages/security.html"),
+    "privacy": ("Privacy Policy", "pages/privacy.html"),
+    "terms": ("Terms of Service", "pages/terms.html"),
+}
 
 
-# ===== HOME & DASHBOARD VIEWS =====
+def _is_htmx(request: HttpRequest) -> bool:
+    return bool(getattr(request, "htmx", False))
+
+
+def _paginate_queryset(
+    request: HttpRequest,
+    queryset: QuerySet[Any],
+    per_page: int,
+) -> Page[Any]:
+    paginator = Paginator(queryset, per_page)
+    return paginator.get_page(request.GET.get("page"))
 
 
 class HomeView(TemplateView):
-    """Enhanced home page"""
+    """Public landing page with featured events and live summary statistics."""
 
     template_name = "home.html"
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
-        context["featured_events"] = Event.objects.filter(
-            status="published", date__gte=timezone.localdate()
-        ).order_by("date")[:6]
-        context["total_events"] = Event.objects.filter(status="published").count()
-        context["total_categories"] = Category.objects.count()
+        context["featured_events"] = (
+            Event.objects.upcoming().select_related("category")[:6]
+        )
+        context["stats"] = AnalyticsService.homepage_stats()
         return context
+
+    def get(
+        self,
+        request: HttpRequest,
+        *args: Any,  # noqa: ARG002
+        **kwargs: Any,  # noqa: ARG002
+    ) -> HttpResponse:
+        if _is_htmx(request) and request.GET.get("partial") == "live_stats":
+            return render(
+                request,
+                "home.html#live_stats",
+                {"stats": AnalyticsService.homepage_stats()},
+            )
+        return super().get(request, *args, **kwargs)
+
+
+class StaticPageView(TemplateView):
+    """Serve verified informational pages from an explicit allow-list."""
+
+    def get_template_names(self) -> list[str]:
+        slug = str(self.kwargs.get("slug", ""))
+        entry = STATIC_PAGES.get(slug)
+        if entry is None:
+            raise Http404("Page not found.")
+        return [entry[1]]
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        slug = str(self.kwargs.get("slug", ""))
+        entry = STATIC_PAGES.get(slug)
+        if entry is None:
+            raise Http404("Page not found.")
+        context["page_title"] = entry[0]
+        return context
+
+
+class ContactView(_ContactBase, _ContactFormView):
+    """Contact form delivering inquiries to the configured site mailbox."""
+
+    template_name = "contact.html"
+    form_class = ContactForm
+    success_url = reverse_lazy("contact")
+    success_message = "Your message has been sent. Our team will respond shortly."
+
+    def form_valid(self, form: ContactForm) -> HttpResponse:
+        try:
+            NotificationService().send_contact_inquiry(
+                name=str(form.cleaned_data["name"]),
+                email=str(form.cleaned_data["email"]),
+                subject=str(form.cleaned_data["subject"]),
+                message=str(form.cleaned_data["message"]),
+            )
+        except NotificationDeliveryError as exc:
+            messages.error(self.request, str(exc))
+            return self.form_invalid(form)
+        return super().form_valid(form)
 
 
 class DashboardRedirectView(LoginRequiredMixin, View):
-    """Smart dashboard redirect based on user role"""
+    """Route authenticated users to their role-specific dashboard."""
 
-    def get(self, request):
-        user = request.user
-
-        if user.is_superuser:
-            return redirect("admin_dashboard")
-        elif user.groups.filter(name=UserGroups.ORGANIZER).exists():
-            return redirect("organizer_dashboard")
-        else:
-            return redirect("participant_dashboard")
+    def get(self, request: HttpRequest) -> HttpResponse:
+        return redirect(RoleService.dashboard_url_name(request.user))
 
 
-class AdminDashboardView(SuperuserRequiredMixin, TemplateView):
-    """Enhanced admin dashboard with live stats"""
+class AdminDashboardView(AdminRequiredMixin, TemplateView):
+    """Administrator dashboard with platform analytics and paginated payments."""
 
     template_name = "dashboards/admin_dashboard.html"
 
-    def get_context_data(self, **kwargs):
+    def _payments_page(self, request: HttpRequest) -> Page[Payment]:
+        qs = Payment.objects.select_related("user", "event").order_by("-created")
+        return _paginate_queryset(request, qs, settings.PAYMENTS_PER_PAGE)
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
-
-        all_events = Event.objects.all()
-        total_revenue = sum(
-            event.ticket_price * event.tickets_sold for event in all_events
-        )
-        total_tickets_sold = sum(event.tickets_sold for event in all_events)
-
-        context.update(
-            {
-                "total_events": all_events.count(),
-                "total_users": User.objects.count(),
-                "total_revenue": total_revenue,
-                "total_tickets_sold": total_tickets_sold,
-                "all_payments": Payment.objects.all()
-                .select_related("user", "event")
-                .order_by("-created"),
-            }
-        )
+        context["stats"] = AnalyticsService.admin_stats()
+        context["payments_page"] = self._payments_page(self.request)
         return context
 
+    def get(
+        self,
+        request: HttpRequest,
+        *args: Any,  # noqa: ARG002
+        **kwargs: Any,  # noqa: ARG002
+    ) -> HttpResponse:
+        partial = request.GET.get("partial")
+        if _is_htmx(request) and partial == "admin_stats":
+            return render(
+                request,
+                "dashboards/admin_dashboard.html#admin_stats",
+                {"stats": AnalyticsService.admin_stats()},
+            )
+        if _is_htmx(request) and partial == "admin_payments":
+            return render(
+                request,
+                "dashboards/admin_dashboard.html#admin_payments",
+                {"payments_page": self._payments_page(request)},
+            )
+        return super().get(request, *args, **kwargs)
 
-class OrganizerDashboardView(GroupRequiredMixin, TemplateView):
-    """Enhanced organizer dashboard with live updates"""
+
+class OrganizerDashboardView(OrganizerRequiredMixin, TemplateView):
+    """Organizer dashboard scoped to the authenticated organizer's events."""
 
     template_name = "dashboards/organizer_dashboard.html"
-    group_required = [UserGroups.ORGANIZER]
 
-    def get_context_data(self, **kwargs):
+    def _events_queryset(self) -> QuerySet[Event]:
+        user = cast("AuthUser", self.request.user)
+        return (
+            Event.objects.filter(organizer=user)
+            .select_related("category")
+            .with_revenue()
+            .order_by("-created")
+        )
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
-        user = self.request.user
-        user_events = Event.objects.filter(organizer=user)
-
-        total_revenue = sum(
-            event.ticket_price * event.tickets_sold for event in user_events
-        )
-        total_tickets_sold = sum(event.tickets_sold for event in user_events)
-
-        context.update(
-            {
-                "total_events": user_events.count(),
-                "total_revenue": total_revenue,
-                "total_tickets_sold": total_tickets_sold,
-                "upcoming_events": user_events.filter(
-                    date__gte=timezone.localdate(), status="published"
-                ),
-                "user_events_with_stats": user_events.annotate(
-                    revenue=models.F("ticket_price") * models.F("tickets_sold")
-                ).order_by("-created"),
-            }
-        )
+        user = cast("AuthUser", self.request.user)
+        context["stats"] = AnalyticsService.organizer_stats(user)
+        context["organizer_events"] = self._events_queryset()
         return context
+
+    def get(
+        self,
+        request: HttpRequest,
+        *args: Any,  # noqa: ARG002
+        **kwargs: Any,  # noqa: ARG002
+    ) -> HttpResponse:
+        partial = request.GET.get("partial")
+        user = cast("AuthUser", request.user)
+        if _is_htmx(request) and partial == "organizer_stats":
+            return render(
+                request,
+                "dashboards/organizer_dashboard.html#organizer_stats",
+                {"stats": AnalyticsService.organizer_stats(user)},
+            )
+        if _is_htmx(request) and partial == "organizer_events":
+            return render(
+                request,
+                "dashboards/organizer_dashboard.html#organizer_events",
+                {"organizer_events": self._events_queryset()},
+            )
+        return super().get(request, *args, **kwargs)
 
 
 class ParticipantDashboardView(LoginRequiredMixin, TemplateView):
-    """Enhanced participant dashboard"""
+    """Participant dashboard displaying joined events and payment history."""
 
     template_name = "dashboards/participant_dashboard.html"
 
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        user = self.request.user
-        current_date = timezone.localdate()
+    def _payments_page(self, request: HttpRequest) -> Page[Payment]:
+        user = cast("AuthUser", request.user)
+        qs = Payment.objects.filter(user=user).select_related("event").order_by("-created")
+        return _paginate_queryset(request, qs, settings.PAYMENTS_PER_PAGE)
 
-        context.update(
-            {
-                "my_events": user.events_joined.filter(status="published"),
-                "upcoming_events": user.events_joined.filter(
-                    date__gte=current_date, status="published"
-                ).order_by("date"),
-                "past_events": user.events_joined.filter(date__lt=current_date),
-                "recommended_events": Event.objects.filter(
-                    status="published", date__gte=current_date
-                ).exclude(participants=user)[:6],
-            }
-        )
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        user = cast("AuthUser", self.request.user)
+        joined = Event.objects.filter(participants=user).select_related("category")
+        context["upcoming_events"] = joined.upcoming().order_by("date", "time")
+        context["past_events"] = joined.published().past().order_by("-date", "-time")
+        context["payments_page"] = self._payments_page(self.request)
         return context
 
+    def get(
+        self,
+        request: HttpRequest,
+        *args: Any,  # noqa: ARG002
+        **kwargs: Any,  # noqa: ARG002
+    ) -> HttpResponse:
+        if _is_htmx(request) and request.GET.get("partial") == "participant_payments":
+            return render(
+                request,
+                "dashboards/participant_dashboard.html#participant_payments",
+                {"payments_page": self._payments_page(request)},
+            )
+        return super().get(request, *args, **kwargs)
 
-# ===== EVENT VIEWS WITH HTMX =====
 
-
-class EventListView(FilterView):
-    """Enhanced event list with django-filter and HTMX"""
+class EventListView(_EventListBase):
+    """Published event directory with search, category, date filtering, and pagination."""
 
     model = Event
     template_name = "events/event_list.html"
     context_object_name = "events"
-    filterset_class = EventFilter
-    paginate_by = 12
 
-    def get_queryset(self):
+    def get_paginate_by(self, queryset: QuerySet[Event]) -> int:  # noqa: ARG002
+        return int(settings.EVENTS_PER_PAGE)
+
+    def get_queryset(self) -> QuerySet[Event]:
         return (
-            Event.objects.select_related("category", "organizer")
-            .prefetch_related("participants")
+            Event.objects.published()
+            .select_related("category", "organizer")
+            .filtered(
+                search=self.request.GET.get("search", ""),
+                category_id=self.request.GET.get("category", ""),
+                date_filter=self.request.GET.get("date_filter", ""),
+            )
             .order_by("date", "time")
         )
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
+        params = self.request.GET.copy()
+        params.pop("page", None)
+        encoded = params.urlencode()
         context["categories"] = Category.objects.all()
-        context["search_form"] = EventSearchForm(self.request.GET)
+        context["search"] = self.request.GET.get("search", "")
+        context["selected_category"] = self.request.GET.get("category", "")
+        context["date_filter"] = self.request.GET.get("date_filter", "")
+        context["query_suffix"] = f"&{encoded}" if encoded else ""
         return context
 
-    def get(self, request, *args, **kwargs):
-        if request.htmx:
-            # Return filtered events for HTMX requests
-            self.object_list = self.get_queryset()
-            self.filterset = self.get_filterset(self.get_filterset_class())
-
-            html = render_to_string(
-                "events/_event_grid.html",
-                {"events": self.filterset.qs, "user": request.user},
-            )
-            return HttpResponse(html)
-
-        return super().get(request, *args, **kwargs)
+    def get_template_names(self) -> list[str]:
+        if _is_htmx(self.request):
+            return ["events/event_list.html#event_grid"]
+        return [self.template_name]
 
 
-class EventDetailView(DetailView):
-    """Enhanced event detail with HTMX RSVP"""
+class EventDetailView(_EventDetailBase):
+    """Event detail view with view tracking, attendance count, and role controls."""
 
     model = Event
     template_name = "events/event_detail.html"
     context_object_name = "event"
 
-    def get_queryset(self):
-        return Event.objects.select_related("category", "organizer").prefetch_related(
+    def get_queryset(self) -> QuerySet[Event]:
+        base = Event.objects.select_related("category", "organizer").prefetch_related(
             "participants"
         )
+        user = self.request.user
+        if RoleService.is_admin(user):
+            return base
+        if user.is_authenticated:
+            return base.filter(Q(status=Event.Status.PUBLISHED) | Q(organizer=user))
+        return base.published()
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        event = self.object
+        user = self.request.user
+        participants = list(event.participants.all())
+        is_attending = user.is_authenticated and any(p.pk == user.pk for p in participants)
+        can_manage = RoleService.is_admin(user) or (
+            user.is_authenticated and event.organizer_id == user.pk
+        )
+        context.update(
+            {
+                "view_count": AnalyticsService.record_and_get_event_views(event.pk),
+                "participant_count": len(participants),
+                "recent_participants": participants[:5],
+                "extra_participants_count": max(len(participants) - 5, 0),
+                "is_attending": is_attending,
+                "can_manage": can_manage,
+            }
+        )
+        return context
 
 
-class CheckoutView(LoginRequiredMixin, EventDetailView):
-    """Displays the checkout page for an event, reusing EventDetailView's logic."""
+class CheckoutView(LoginRequiredMixin, _EventDetailBase):
+    """Ticket checkout confirmation page for paid published upcoming events."""
 
+    model = Event
     template_name = "events/checkout.html"
+    context_object_name = "event"
+
+    def get_queryset(self) -> QuerySet[Event]:
+        return Event.objects.upcoming().filter(ticket_price__gt=0).select_related("category")
+
+    def get(
+        self,
+        request: HttpRequest,
+        *args: Any,  # noqa: ARG002
+        **kwargs: Any,  # noqa: ARG002
+    ) -> HttpResponse:
+        self.object = self.get_object()
+        if request.user.pk is not None and self.object.participants.filter(
+            pk=request.user.pk
+        ).exists():
+            messages.info(request, "You already own a ticket for this event.")
+            return redirect("event_detail", pk=self.object.pk)
+        context = self.get_context_data(object=self.object)
+        return self.render_to_response(context)
 
 
-class EventCreateView(GroupRequiredMixin, CreateView):
-    """Enhanced event creation with crispy forms"""
+class EventCreateView(
+    OrganizerRequiredMixin,
+    _EventCreateMsg,
+    _EventCreateView,
+):
+    """Create a new event owned by the current organizer."""
 
     model = Event
     form_class = EventForm
     template_name = "events/event_form.html"
-    group_required = [UserGroups.ORGANIZER]
+    success_message = "Event created successfully."
 
-    def get_form_kwargs(self):
+    def get_form_kwargs(self) -> dict[str, Any]:
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
         return kwargs
 
-    def form_valid(self, form):
-        messages.success(self.request, "Event created successfully!")
-        return super().form_valid(form)
-
-    def get_success_url(self):
+    def get_success_url(self) -> str:
+        if self.object is None:
+            return reverse("event_list")
         return reverse("event_detail", kwargs={"pk": self.object.pk})
 
 
-class EventUpdateView(GroupRequiredMixin, UserPassesTestMixin, UpdateView):
-    """Enhanced event update with crispy forms"""
+class EventUpdateView(
+    EventOwnerOrAdminMixin,
+    _EventUpdateMsg,
+    _EventUpdateView,
+):
+    """Update an existing event owned by the organizer or edited by an admin."""
 
     model = Event
     form_class = EventForm
     template_name = "events/event_form.html"
-    group_required = [UserGroups.ORGANIZER]
+    success_message = "Event updated successfully."
 
-    def test_func(self):
-        event = self.get_object()
-        return self.request.user == event.organizer or self.request.user.is_superuser
-
-    def get_form_kwargs(self):
+    def get_form_kwargs(self) -> dict[str, Any]:
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
         return kwargs
 
-    def form_valid(self, form):
-        messages.success(self.request, "Event updated successfully!")
-        return super().form_valid(form)
-
-    def get_success_url(self):
+    def get_success_url(self) -> str:
         return reverse("event_detail", kwargs={"pk": self.object.pk})
 
 
-class EventDeleteView(GroupRequiredMixin, UserPassesTestMixin, DeleteView):
-    """Enhanced event deletion"""
+class EventDeleteView(
+    EventOwnerOrAdminMixin,
+    _EventDeleteMsg,
+    _EventDeleteView,
+):
+    """Delete an existing event owned by the organizer or deleted by an admin."""
 
     model = Event
-    template_name = "events/event_confirm_delete.html"
+    template_name = "partials/_confirm_delete.html"
     success_url = reverse_lazy("event_list")
-    group_required = [UserGroups.ORGANIZER]
+    success_message = "Event deleted successfully."
 
-    def test_func(self):
-        event = self.get_object()
-        return self.request.user == event.organizer or self.request.user.is_superuser
-
-    def delete(self, request, *args, **kwargs):
-        messages.success(request, "Event deleted successfully!")
-        return super().delete(request, *args, **kwargs)
-
-
-# ===== HTMX RSVP VIEW =====
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["delete_title"] = "Delete Event"
+        context["delete_message"] = (
+            f'Are you sure you want to permanently delete "{self.object.name}"?'
+        )
+        context["cancel_url"] = reverse("event_detail", kwargs={"pk": self.object.pk})
+        return context
 
 
 class RSVPToggleView(LoginRequiredMixin, View):
-    """HTMX-powered RSVP toggle"""
+    """Toggle attendance for free published upcoming events."""
 
-    def post(self, request, pk):
-        event = get_object_or_404(Event, pk=pk, status="published")
-        user = request.user
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        event = get_object_or_404(Event, pk=pk, status=Event.Status.PUBLISHED)
+        user = cast("AuthUser", request.user)
+        try:
+            result = AttendanceService().toggle_free_rsvp(user, event)
+        except PaidEventRSVPNotAllowedError as exc:
+            if _is_htmx(request):
+                return HttpResponse(str(exc), status=400)
+            messages.error(request, str(exc))
+            return redirect("event_detail", pk=event.pk)
 
-        user_is_participant = user in event.participants.all()
-
-        if user_is_participant:
-            event.participants.remove(user)
-            message = "RSVP cancelled successfully!"
-            btn_class = "btn-primary"
-            btn_text = "📝 RSVP"
-        else:
-            event.participants.add(user)
-            message = "RSVP confirmed! See you at the event!"
-            btn_class = "btn-success"
-            btn_text = "✅ RSVP'd"
-
-        if request.htmx:
-            # Return updated button HTML
-            html = f"""
-            <button hx-post="{reverse('rsvp_toggle', kwargs={'pk': event.pk})}"
-                    hx-swap="outerHTML"
-                    class="{btn_class} text-sm py-2 px-4">
-                {btn_text}
-            </button>
-            """
-            response = HttpResponse(html)
+        if _is_htmx(request):
+            response = render(
+                request,
+                "partials/_rsvp_button.html",
+                {"event": event, "is_attending": result.attending},
+            )
             response["HX-Trigger"] = json.dumps(
-                {"showMessage": message, "updateCount": event.participants.count()}
+                {
+                    "showMessage": result.message,
+                    "updateCount": result.participant_count,
+                }
             )
             return response
 
-        # Fallback for non-HTMX requests
-        messages.success(request, message)
+        messages.success(request, result.message)
         return redirect("event_detail", pk=event.pk)
 
 
-# ===== CATEGORY VIEWS =====
-
-
-class CategoryListView(FilterView):
-    """Enhanced category list with filtering"""
+class CategoryListView(_CategoryListBase):
+    """Public list of event categories with published event counts."""
 
     model = Category
     template_name = "events/category_list.html"
     context_object_name = "categories"
-    filterset_class = CategoryFilter
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Category]:
         return Category.objects.annotate(
-            event_count=Count("event", filter=Q(event__status="published"))
+            event_count=Count("event", filter=Q(event__status=Event.Status.PUBLISHED))
         ).order_by("name")
 
-
-class CategoryCreateView(GroupRequiredMixin, CreateView):
-    """Enhanced category creation"""
-
-    model = Category
-    form_class = CategoryForm
-    template_name = "events/category_form.html"
-    success_url = reverse_lazy("category_list")
-    group_required = [UserGroups.ORGANIZER]
-
-    def form_valid(self, form):
-        messages.success(self.request, "Category created successfully!")
-        return super().form_valid(form)
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["can_manage_categories"] = RoleService.is_organizer(self.request.user)
+        return context
 
 
-class CategoryUpdateView(GroupRequiredMixin, UpdateView):
-    """Enhanced category update"""
+class CategoryCreateView(
+    OrganizerRequiredMixin,
+    _CategoryCreateMsg,
+    _CategoryCreateView,
+):
+    """Create a new event category."""
 
     model = Category
     form_class = CategoryForm
     template_name = "events/category_form.html"
     success_url = reverse_lazy("category_list")
-    group_required = [UserGroups.ORGANIZER]
-
-    def form_valid(self, form):
-        messages.success(self.request, "Category updated successfully!")
-        return super().form_valid(form)
+    success_message = "Category created successfully."
 
 
-class CategoryDeleteView(GroupRequiredMixin, DeleteView):
-    """Enhanced category deletion"""
+class CategoryUpdateView(
+    OrganizerRequiredMixin,
+    _CategoryUpdateMsg,
+    _CategoryUpdateView,
+):
+    """Update an existing event category."""
 
     model = Category
-    template_name = "events/category_confirm_delete.html"
+    form_class = CategoryForm
+    template_name = "events/category_form.html"
     success_url = reverse_lazy("category_list")
-    group_required = [UserGroups.ORGANIZER]
-
-    def delete(self, request, *args, **kwargs):
-        messages.success(request, "Category deleted successfully!")
-        return super().delete(request, *args, **kwargs)
+    success_message = "Category updated successfully."
 
 
-# ===== PROFILE VIEWS =====
+class CategoryDeleteView(
+    OrganizerRequiredMixin,
+    _CategoryDeleteMsg,
+    _CategoryDeleteView,
+):
+    """Delete an existing event category."""
+
+    model = Category
+    template_name = "partials/_confirm_delete.html"
+    success_url = reverse_lazy("category_list")
+    success_message = "Category deleted successfully."
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["delete_title"] = "Delete Category"
+        context["delete_message"] = (
+            f'Delete category "{self.object.name}"? Associated events will become uncategorized.'
+        )
+        context["cancel_url"] = reverse("category_list")
+        return context
 
 
-class ProfileDetailView(LoginRequiredMixin, DetailView):
-    """Enhanced profile view"""
+class ProfileDetailView(LoginRequiredMixin, _ProfileDetailBase):
+    """Authenticated user profile page."""
 
     model = Profile
     template_name = "account/profile.html"
     context_object_name = "profile"
 
-    def get_object(self):
-        return get_object_or_404(Profile, user=self.request.user)
+    def get_object(self, queryset: QuerySet[Profile] | None = None) -> Profile:  # noqa: ARG002
+        user = cast("AuthUser", self.request.user)
+        profile, _ = Profile.objects.select_related("user").get_or_create(user=user)
+        return profile
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        user = cast("AuthUser", self.request.user)
+        context["joined_events"] = (
+            Event.objects.published().filter(participants=user).select_related("category")
+        )
+        return context
 
 
-class ProfileUpdateView(LoginRequiredMixin, UpdateView):
-    """Enhanced profile update with crispy forms"""
+class ProfileUpdateView(
+    LoginRequiredMixin,
+    _ProfileUpdateMsg,
+    _ProfileUpdateView,
+):
+    """Update profile details for the authenticated user."""
 
     model = Profile
     form_class = ProfileForm
     template_name = "account/profile_update.html"
     success_url = reverse_lazy("profile")
+    success_message = "Profile updated successfully."
 
-    def get_object(self):
-        return get_object_or_404(Profile, user=self.request.user)
-
-    def form_valid(self, form):
-        messages.success(self.request, "Profile updated successfully!")
-        return super().form_valid(form)
-
-
-# ===== UTILITY VIEWS =====
+    def get_object(self, queryset: QuerySet[Profile] | None = None) -> Profile:  # noqa: ARG002
+        user = cast("AuthUser", self.request.user)
+        profile, _ = Profile.objects.select_related("user").get_or_create(user=user)
+        return profile
 
 
-class ParticipantListView(GroupRequiredMixin, ListView):
-    """Enhanced participant list"""
+class ParticipantListView(OrganizerRequiredMixin, _ParticipantListBase):
+    """Paginated participant directory scoped by caller role."""
 
     model = User
     template_name = "events/participant_list.html"
     context_object_name = "participants"
-    group_required = [UserGroups.ORGANIZER]
 
-    def get_queryset(self):
-        return (
-            User.objects.filter(events_joined__isnull=False)
-            .distinct()
-            .annotate(event_count=Count("events_joined"))
-            .order_by("-event_count")
-        )
+    def get_paginate_by(self, queryset: QuerySet[AuthUser]) -> int:  # noqa: ARG002
+        return int(settings.PARTICIPANTS_PER_PAGE)
 
-
-# ===== AJAX ENDPOINTS =====
+    def get_queryset(self) -> QuerySet[AuthUser]:
+        user = cast("AuthUser", self.request.user)
+        qs = User.objects.filter(events_joined__isnull=False).prefetch_related("groups")
+        if not RoleService.is_admin(user):
+            qs = qs.filter(events_joined__organizer=user)
+        return qs.distinct().annotate(event_count=Count("events_joined")).order_by("-event_count")
 
 
-class DashboardStatsView(LoginRequiredMixin, View):
-    """AJAX endpoint for live dashboard stats"""
+class InitiatePaymentView(LoginRequiredMixin, View):
+    """Initiate an SSLCommerz payment session for a paid published event."""
 
-    def get(self, request):
-        current_date = timezone.now().date()
-
-        if request.user.is_superuser:
-            stats = {
-                "total_events": Event.objects.count(),
-                "total_participants": User.objects.filter(events_joined__isnull=False)
-                .distinct()
-                .count(),
-                "past_events": Event.objects.filter(date__lt=current_date).count(),
-                "upcoming_events": Event.objects.filter(
-                    date__gte=current_date, status="published"
-                ).count(),
-            }
-        elif request.user.groups.filter(name=UserGroups.ORGANIZER).exists():
-            user_events = Event.objects.filter(organizer=request.user)
-            stats = {
-                "total_events": user_events.count(),
-                "total_participants": User.objects.filter(
-                    events_joined__organizer=request.user
-                )
-                .distinct()
-                .count(),
-                "past_events": user_events.filter(date__lt=current_date).count(),
-                "upcoming_events": user_events.filter(
-                    date__gte=current_date, status="published"
-                ).count(),
-            }
-        else:
-            user_events = request.user.events_joined.all()
-            stats = {
-                "total_events": user_events.count(),
-                "upcoming_events": user_events.filter(
-                    date__gte=current_date, status="published"
-                ).count(),
-                "past_events": user_events.filter(date__lt=current_date).count(),
-            }
-
-        return JsonResponse(stats)
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        event = get_object_or_404(Event, pk=pk, status=Event.Status.PUBLISHED)
+        user = cast("AuthUser", request.user)
+        result = PaymentService().initiate_checkout(request, user, event)
+        if result.success and result.gateway_url:
+            return redirect(result.gateway_url)
+        messages.error(request, result.error or "Payment initiation failed.")
+        return redirect("event_detail", pk=event.pk)
 
 
-# ===== PAYMENT VIEWS =====
+@method_decorator(csrf_exempt, name="dispatch")
+class PaymentSuccessView(View):
+    """Handle SSLCommerz success callback (GET redirect or POST callback)."""
 
+    def get(self, request: HttpRequest) -> HttpResponse:
+        return self._handle(request, request.GET)
 
-@login_required
-@require_http_methods(["POST"])
-def initiate_payment(request, pk):
-    """Secure payment initiation with CSRF protection."""
-    event = get_object_or_404(Event, pk=pk, status="published")
+    def post(self, request: HttpRequest) -> HttpResponse:
+        return self._handle(request, request.POST)
 
-    # Check if user already has a valid ticket
-    if request.user in event.participants.all():
-        messages.info(request, "You already have a ticket for this event!")
-        return redirect("event_detail", pk=pk)
-
-    # Create payment session
-    result = payment_handler.create_payment_session(request, event, request.user)
-
-    if result["success"]:
-        return redirect(result["gateway_url"])
-    else:
-        messages.error(
-            request,
-            f"Payment initiation failed: {result.get('error', 'Unknown error')}",
-        )
-        return redirect("event_detail", pk=pk)
-
-
-@require_http_methods(["GET", "POST"])
-def payment_success(request):
-    """Secure payment success handler."""
-    if request.method == "GET":
-        # Handle GET requests (user redirected from payment gateway)
-        tran_id = request.GET.get("tran_id")
-        if not tran_id:
-            messages.error(request, "Invalid payment response.")
-            return redirect("event_list")
-    else:
-        # Handle POST requests (callback from payment gateway)
-        tran_id = request.POST.get("tran_id")
-
-    if not tran_id:
-        messages.error(request, "Missing transaction information.")
-        return redirect("event_list")
-
-    # Validate payment
-    result = payment_handler.validate_payment(request.POST or request.GET)
-
-    if result["success"]:
-        event = result["event"]
-        messages.success(request, f"Payment successful for {event.name}!")
-        return render(request, "payment_success.html", {"event": event})
-    else:
-        messages.error(
-            request,
-            f"Payment validation failed: {result.get('error', 'Unknown error')}",
-        )
+    def _handle(self, request: HttpRequest, payload: Any) -> HttpResponse:
+        result = PaymentService().validate_callback(payload)
+        if result.success and result.event is not None:
+            messages.success(request, f"Ticket confirmed for {result.event.name}.")
+            return render(request, "payment_success.html", {"event": result.event})
+        messages.error(request, result.error or "Payment verification failed.")
         return redirect("event_list")
 
 
-@require_http_methods(["GET", "POST"])
-def payment_fail(request):
-    """Secure payment failure handler."""
-    # Handle both GET and POST requests
-    payment_data = request.POST if request.method == "POST" else request.GET
+@method_decorator(csrf_exempt, name="dispatch")
+class PaymentFailView(View):
+    """Handle SSLCommerz failure or cancellation callback."""
 
-    # Handle failed payment
-    payment_handler.handle_failed_payment(payment_data)
+    def get(self, request: HttpRequest) -> HttpResponse:
+        return self._handle(request, request.GET)
 
-    messages.error(request, "Payment failed or was cancelled.")
-    return render(request, "payment_fail.html")
+    def post(self, request: HttpRequest) -> HttpResponse:
+        return self._handle(request, request.POST)
 
-
-@require_http_methods(["POST"])
-def payment_ipn(request):
-    """Secure IPN handler for SSLCommerz notifications."""
-    # For production, implement IP whitelisting and signature verification
-
-    # Log IPN request for monitoring
-    import logging
-
-    logger = logging.getLogger(__name__)
-    logger.info(f"IPN received from IP: {request.META.get('REMOTE_ADDR')}")
-
-    # Validate payment
-    result = payment_handler.validate_payment(request.POST)
-
-    if result["success"]:
-        logger.info(f"IPN processed successfully: {request.POST.get('tran_id')}")
-        return HttpResponse("IPN Processed")
-    else:
-        logger.warning(f"IPN validation failed: {result.get('error')}")
-        return HttpResponse("IPN Received")
+    def _handle(self, request: HttpRequest, payload: Any) -> HttpResponse:
+        PaymentService().mark_failed(payload)
+        messages.error(request, "Payment was not completed.")
+        return render(request, "payment_fail.html")
 
 
-# Import existing password change views
+@method_decorator(csrf_exempt, name="dispatch")
+class PaymentIPNView(View):
+    """Handle server-to-server SSLCommerz Instant Payment Notifications."""
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        result = PaymentService().validate_callback(request.POST)
+        if result.success:
+            return HttpResponse("IPN Processed", status=200)
+        return HttpResponse("IPN Invalid", status=400)
 
 
-class CustomPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
-    """Enhanced password change view"""
-
-    template_name = "account/password_change.html"
-    success_url = reverse_lazy("password_change_done")
-
-
-class CustomPasswordChangeDoneView(LoginRequiredMixin, PasswordChangeDoneView):
-    """Enhanced password change done view"""
-
-    template_name = "account/password_change_done.html"
-
-
-# Health check endpoint for Vercel monitoring
 class HealthCheckView(View):
-    """Simple health check for deployment monitoring"""
+    """Health check endpoint verifying live database connectivity."""
 
-    def get(self, request):
+    def get(self, request: HttpRequest) -> JsonResponse:  # noqa: ARG002
+        try:
+            connection.ensure_connection()
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+        except DatabaseError:
+            return JsonResponse({"status": "unhealthy"}, status=503)
         return JsonResponse(
             {
                 "status": "healthy",
-                "service": "EventMan",
-                "version": "1.0.0",
-                "features": [
-                    "Django MVT",
-                    "Tailwind CSS",
-                    "HTMX Reactivity",
-                    "Live Updates",
-                    "Mobile Responsive",
-                ],
-                "environment": "production" if not settings.DEBUG else "development",
-            }
+                "service": settings.SITE_NAME,
+                "environment": "development" if settings.DEBUG else "production",
+            },
+            status=200,
         )
-
-
-# Enhanced dashboard with Redis caching
-
-
-class CachedDashboardStatsView(DashboardStatsView):
-    """Enhanced dashboard stats with Redis caching"""
-
-    def get(self, request):
-        # Try to get cached stats first
-        cached_stats = redis_client.get_event_stats()
-
-        if cached_stats:
-            return JsonResponse(cached_stats)
-
-        # Generate fresh stats
-        current_date = timezone.now().date()
-
-        if request.user.is_superuser:
-            stats = {
-                "total_events": Event.objects.count(),
-                "total_participants": User.objects.filter(events_joined__isnull=False)
-                .distinct()
-                .count(),
-                "past_events": Event.objects.filter(date__lt=current_date).count(),
-                "upcoming_events": Event.objects.filter(
-                    date__gte=current_date, status="published"
-                ).count(),
-                "cache_status": "fresh",
-            }
-        elif request.user.groups.filter(name=UserGroups.ORGANIZER).exists():
-            user_events = Event.objects.filter(organizer=request.user)
-            stats = {
-                "total_events": user_events.count(),
-                "total_participants": User.objects.filter(
-                    events_joined__organizer=request.user
-                )
-                .distinct()
-                .count(),
-                "past_events": user_events.filter(date__lt=current_date).count(),
-                "upcoming_events": user_events.filter(
-                    date__gte=current_date, status="published"
-                ).count(),
-                "cache_status": "fresh",
-            }
-        else:
-            user_events = request.user.events_joined.all()
-            stats = {
-                "total_events": user_events.count(),
-                "upcoming_events": user_events.filter(
-                    date__gte=current_date, status="published"
-                ).count(),
-                "past_events": user_events.filter(date__lt=current_date).count(),
-                "cache_status": "fresh",
-            }
-
-        # Cache the stats for 5 minutes
-        redis_client.set_event_stats(stats, timeout=300)
-
-        return JsonResponse(stats)
-
-
-# Enhanced event detail view with Redis view tracking
-class CachedEventDetailView(EventDetailView):
-    """Enhanced event detail with view tracking"""
-
-    def get(self, request, *args, **kwargs):
-        response = super().get(request, *args, **kwargs)
-
-        # Increment view count
-        event_id = kwargs.get("pk")
-        if event_id:
-            redis_client.increment_event_views(event_id)
-
-        return response
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-
-        # Add view count to context
-        event_id = self.object.pk
-        context["view_count"] = redis_client.get_event_views(event_id)
-
-        return context
-
-
-def get_live_stats_htmx(request):
-    total_events = Event.objects.filter(status="published").count()
-    total_categories = Category.objects.count()
-    all_events = Event.objects.all()
-    total_tickets_sold = sum(event.tickets_sold for event in all_events)
-
-    context = {
-        "total_events": total_events,
-        "total_categories": total_categories,
-        "total_tickets_sold": total_tickets_sold,
-    }
-    return render(request, "events/_live_stats.html", context)
-
-
-@login_required
-def get_participant_payments_htmx(request):
-    user_payments = (
-        Payment.objects.filter(user=request.user)
-        .select_related("event")
-        .order_by("-created")
-    )
-    context = {
-        "user": request.user,
-        "user_payments": user_payments,
-    }
-    return render(request, "events/_participant_payments.html", context)
-
-
-@login_required
-def get_organizer_stats_htmx(request):
-    user = request.user
-    user_events = Event.objects.filter(organizer=user)
-
-    total_revenue = sum(
-        event.ticket_price * event.tickets_sold for event in user_events
-    )
-    total_tickets_sold = sum(event.tickets_sold for event in user_events)
-    upcoming_events_count = user_events.filter(
-        date__gte=timezone.localdate(), status="published"
-    ).count()
-
-    context = {
-        "total_revenue": total_revenue,
-        "total_tickets_sold": total_tickets_sold,
-        "upcoming_events_count": upcoming_events_count,
-    }
-    return render(request, "events/_organizer_stats.html", context)
-
-
-@login_required
-def get_organizer_events_htmx(request):
-    user = request.user
-    user_events_with_stats = (
-        Event.objects.filter(organizer=user)
-        .annotate(revenue=models.F("ticket_price") * models.F("tickets_sold"))
-        .order_by("-created")
-    )
-
-    context = {
-        "user_events_with_stats": user_events_with_stats,
-    }
-    return render(request, "events/_organizer_events.html", context)
-
-
-@login_required
-def get_admin_stats_htmx(request):
-    all_events = Event.objects.all()
-    total_revenue = sum(event.ticket_price * event.tickets_sold for event in all_events)
-    total_tickets_sold = sum(event.tickets_sold for event in all_events)
-    total_events = all_events.count()
-    total_users = User.objects.count()
-
-    context = {
-        "total_revenue": total_revenue,
-        "total_tickets_sold": total_tickets_sold,
-        "total_events": total_events,
-        "total_users": total_users,
-    }
-    return render(request, "events/_admin_stats.html", context)
-
-
-@login_required
-def get_admin_payments_htmx(request):
-    all_payments = (
-        Payment.objects.all().select_related("user", "event").order_by("-created")
-    )
-    context = {
-        "all_payments": all_payments,
-    }
-    return render(request, "events/_admin_payments.html", context)

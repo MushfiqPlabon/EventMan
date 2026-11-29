@@ -1,0 +1,12 @@
+Hello {{ user.first_name|default:user.username }},
+
+{% if is_paid %}Your payment has been verified and your ticket is confirmed for:{% else %}Your RSVP is confirmed for:{% endif %}
+
+Event: {{ event.name }}
+Date: {{ event.date|date:"M d, Y" }}
+Time: {{ event.time|time:"g:i A" }}
+Location: {{ event.location }}
+
+View event details: {{ event_url }}
+
+{{ site_name }}

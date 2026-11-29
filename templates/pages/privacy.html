@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy Policy - {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+    <article class="card-surface p-8 space-y-6">
+        <header class="border-b border-border/60 pb-4">
+            <h1 class="text-3xl font-bold tracking-tight">Privacy Policy</h1>
+            <p class="mt-2 text-sm text-muted-foreground">How {{ SITE_NAME }} collects, processes, and safeguards personal information.</p>
+        </header>
+        <section class="space-y-2 text-sm leading-relaxed text-foreground/90">
+            <h2 class="text-base font-semibold">1. Data Collected</h2>
+            <p>We collect account registration details (username, email address, optional name, phone number, and profile biography), event registrations, and transaction references required to confirm attendance.</p>
+        </section>
+        <section class="space-y-2 text-sm leading-relaxed text-foreground/90">
+            <h2 class="text-base font-semibold">2. Purpose & Payment Processing</h2>
+            <p>Personal data is used solely to authenticate accounts, display organizer rosters for their own events, and deliver confirmation emails. Card and mobile banking credentials are processed directly by SSLCommerz and are never stored on {{ SITE_NAME }} servers.</p>
+        </section>
+        <section class="space-y-2 text-sm leading-relaxed text-foreground/90">
+            <h2 class="text-base font-semibold">3. Retention & Inquiries</h2>
+            <p>Users may update profile records at any time from their account settings or contact support via the <a href="{% url 'contact' %}" class="text-primary underline">Contact page</a> to request account assistance or data removal.</p>
+        </section>
+    </article>
+</div>
+{% endblock %}

@@ -1,25 +1,21 @@
 {% extends "base.html" %}
 
-{% block title %}Payment Successful{% endblock %}
+{% block title %}Payment Confirmed - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-12 min-h-screen flex items-center justify-center">
-    <div class="bg-card/80 backdrop-blur-xl border border-border/20 rounded-lg p-8 shadow-lg max-w-md w-full text-center animate-fade-in-up">
-        <div class="text-green-500 mb-6">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-20 w-20 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+<div class="mx-auto max-w-md px-4 py-16">
+    <div class="card-surface p-8 text-center space-y-5">
+        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-2xl">
+            ✓
         </div>
-        <h1 class="text-3xl font-bold text-primary mb-4">Payment Successful!</h1>
-        <p class="text-muted-foreground mb-6">
-            Your ticket purchase was successful. You are now registered for the event.
+        <h1 class="text-2xl font-bold tracking-tight">Payment Confirmed</h1>
+        <p class="text-sm text-muted-foreground">
+            Your ticket for <strong>{{ event.name }}</strong> has been confirmed and added to your dashboard.
         </p>
-        <a href="{% url 'participant_dashboard' %}" class="inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-4 py-2 bg-primary text-primary-foreground shadow hover:bg-primary/90 hover:animate-pulse">
-            Go to My Dashboard
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 ml-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-            </svg>
-        </a>
+        <div class="flex flex-col sm:flex-row gap-3 pt-2">
+            <a href="{% url 'event_detail' event.pk %}" class="btn-secondary flex-1">View Event</a>
+            <a href="{% url 'participant_dashboard' %}" class="btn-primary flex-1">My Dashboard</a>
+        </div>
     </div>
 </div>
 {% endblock %}

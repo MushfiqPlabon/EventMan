@@ -1,76 +1,55 @@
-{% extends 'base.html' %}
-{% load static %}
+{% extends "base.html" %}
 
-{% block title %}Your Profile{% endblock %}
+{% block title %}Your Profile - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto p-4">
-    <h1 class="text-3xl font-bold mb-6 text-primary">Your Profile</h1>
-
-    {% if messages %}
-        <div class="mb-4">
-            {% for message in messages %}
-                <div class="p-3 rounded-md {% if message.tags == 'success' %}bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200{% elif message.tags == 'error' %}bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200{% else %}bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200{% endif %}">
-                    {{ message }}
+<div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-10">
+    <div class="card-surface p-6 sm:p-8 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-6">
+            {% if profile.profile_picture %}
+                <img class="h-24 w-24 rounded-full object-cover border border-border" src="{{ profile.profile_picture.url }}" alt="{{ user.username }} profile picture">
+            {% else %}
+                <div class="flex h-24 w-24 items-center justify-center rounded-full bg-primary text-2xl font-bold text-primary-foreground">
+                    {{ user.first_name.0|default:user.username.0|upper }}
                 </div>
-            {% endfor %}
-        </div>
-    {% endif %}
+            {% endif %}
 
-    <div class="bg-card/80 backdrop-blur-xl border border-border/20 rounded-lg p-8 shadow-lg mb-6">
-        <div class="flex items-center space-x-6">
-            <div class="flex-shrink-0">
-                {% if profile.profile_picture.name %}
-                    <img class="h-24 w-24 rounded-full object-cover" src="{{ profile.profile_picture.url }}" alt="Profile Picture">
-                {% else %}
-                    <img class="h-24 w-24 rounded-full object-cover" src="https://res.cloudinary.com/demo/image/upload/w_200,h_200,c_fill,r_max/default_profile.webp" alt="Default Profile Picture">
-                {% endif %}
-            </div>
-            <div>
-                <h2 class="text-2xl font-semibold text-foreground">{{ user.first_name }} {{ user.last_name }}</h2>
-                <p class="text-muted-foreground">@{{ user.username }}</p>
-                <p class="text-muted-foreground">{{ user.email }}</p>
-                {% if profile.phone_number %}
-                    <p class="text-muted-foreground">Phone: {{ profile.phone_number }}</p>
-                {% endif %}
+            <div class="space-y-1">
+                <h1 class="text-2xl font-bold tracking-tight">
+                    {{ user.get_full_name|default:user.username }}
+                </h1>
+                <p class="text-sm text-muted-foreground">@{{ user.username }}</p>
+                {% if user.email %}<p class="text-sm text-muted-foreground">{{ user.email }}</p>{% endif %}
+                {% if profile.phone_number %}<p class="text-sm text-muted-foreground">Phone: {{ profile.phone_number }}</p>{% endif %}
             </div>
         </div>
+
         {% if profile.bio %}
-            <div class="mt-4 pt-4 border-t border-border/20">
-                <h3 class="text-lg font-semibold text-foreground">Bio</h3>
-                <p class="text-muted-foreground">{{ profile.bio }}</p>
+            <div class="border-t border-border/60 pt-4">
+                <h2 class="text-sm font-semibold mb-1">Bio</h2>
+                <p class="text-sm text-muted-foreground">{{ profile.bio }}</p>
             </div>
         {% endif %}
 
-        <div class="mt-6 flex space-x-4">
-            <a href="{% url 'profile_update' %}" class="inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-4 py-2 bg-primary text-primary-foreground shadow hover:bg-primary/90 hover:animate-pulse">
-                Edit Profile
-            </a>
-            <a href="{% url 'password_change' %}" class="inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-4 py-2 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground hover:animate-pulse">
-                Change Password
-            </a>
+        <div class="flex flex-wrap gap-3 pt-2">
+            <a href="{% url 'profile_update' %}" class="btn-primary">Edit Profile</a>
+            <a href="{% url 'account_change_password' %}" class="btn-secondary">Change Password</a>
         </div>
     </div>
 
-    <h2 class="text-2xl font-bold mb-4 text-foreground">Your Events</h2>
-    {% if user.events_joined.all %}
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {% for event in user.events_joined.all %}
-                <div class="bg-card/80 backdrop-blur-xl border border-border/20 rounded-lg overflow-hidden shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-2xl">
-                    {% if event.image.name %}
-                        <img class="w-full h-48 object-cover" src="{{ event.image.url }}" alt="{{ event.name }}">
-                    {% endif %}
-                    <div class="p-4">
-                        <h3 class="text-xl font-semibold text-foreground mb-2">{{ event.name }}</h3>
-                        <p class="text-muted-foreground text-sm mb-1">{{ event.date|date:"F d, Y" }} at {{ event.time|time:"h:i A" }}</p>
-                        <p class="text-muted-foreground text-sm mb-2">{{ event.location }}</p>
-                        <a href="{% url 'event_detail' event.pk %}" class="text-primary hover:underline hover:scale-105 transition-transform duration-200">View Details</a>
-                    </div>
-                </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        <p class="text-muted-foreground">😔 You haven't RSVP'd to any events yet.</p>
-    {% endif %}
+    <section class="space-y-4">
+        <h2 class="text-xl font-semibold">Registered Events</h2>
+        {% if joined_events %}
+            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {% for event in joined_events %}
+                    {% include "partials/_event_card.html" %}
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card-surface p-8 text-center text-sm text-muted-foreground">
+                You have not registered for any events yet.
+            </div>
+        {% endif %}
+    </section>
 </div>
 {% endblock %}

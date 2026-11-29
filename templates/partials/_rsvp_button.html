@@ -1,0 +1,10 @@
+<button hx-post="{% url 'rsvp_toggle' event.pk %}"
+        hx-swap="outerHTML"
+        hx-disabled-elt="this"
+        class="w-full {% if is_attending %}btn-secondary{% else %}btn-primary{% endif %}">
+    {% if is_attending %}
+        Attending (Cancel RSVP)
+    {% else %}
+        RSVP for Free
+    {% endif %}
+</button>

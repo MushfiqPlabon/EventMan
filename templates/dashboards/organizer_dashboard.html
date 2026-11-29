@@ -1,31 +1,89 @@
 {% extends "base.html" %}
-{% load i18n %}
 
-{% block title %}{% trans "Organizer Dashboard" %}{% endblock %}
+{% block title %}Organizer Dashboard - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-12">
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-12">
+<div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-10">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h1 class="text-4xl font-bold tracking-tighter">Organizer Dashboard</h1>
-            <p class="text-muted-foreground mt-2">Your central hub for managing events and tracking performance.</p>
+            <h1 class="text-3xl font-bold tracking-tight">Organizer Dashboard</h1>
+            <p class="mt-1 text-sm text-muted-foreground">Manage your events and monitor ticket revenue.</p>
         </div>
-        <a href="{% url 'event_create' %}" class="mt-4 sm:mt-0 inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-6 bg-primary text-primary-foreground shadow hover:bg-primary/90 hover:animate-pulse">
-            Create Event
-        </a>
-    </div>
-
-    <!-- Stat Cards -->
-    <div hx-get="{% url 'organizer_stats_htmx' %}" hx-trigger="every 10s" hx-swap="outerHTML">
-        {% include 'events/_organizer_stats.html' %}
-    </div>
-
-    <!-- Events Financials Table -->
-    <div>
-        <h2 class="text-2xl font-bold mb-6">Event Performance</h2>
-        <div hx-get="{% url 'organizer_events_htmx' %}" hx-trigger="every 10s" hx-swap="outerHTML">
-            {% include 'events/_organizer_events.html' %}
+        <div class="flex flex-wrap gap-3">
+            <a href="{% url 'category_create' %}" class="btn-secondary">New Category</a>
+            <a href="{% url 'event_create' %}" class="btn-primary">Create Event</a>
         </div>
     </div>
+
+    {% partialdef organizer_stats inline %}
+    <div id="organizer-stats-cards"
+         hx-get="{% url 'organizer_dashboard' %}?partial=organizer_stats"
+         hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s"
+         hx-swap="outerHTML"
+         class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div class="card-surface p-5">
+            <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total Revenue</p>
+            <p class="mt-2 text-2xl font-bold">{{ CURRENCY_SYMBOL }}{{ stats.total_revenue|floatformat:2 }}</p>
+        </div>
+        <div class="card-surface p-5">
+            <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Tickets Sold</p>
+            <p class="mt-2 text-2xl font-bold">{{ stats.total_tickets_sold }}</p>
+        </div>
+        <div class="card-surface p-5">
+            <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Upcoming Published</p>
+            <p class="mt-2 text-2xl font-bold">{{ stats.upcoming_events_count }}</p>
+        </div>
+    </div>
+    {% endpartialdef %}
+
+    <section class="space-y-4">
+        <h2 class="text-xl font-semibold">Your Events</h2>
+        {% partialdef organizer_events inline %}
+        <div id="organizer-events-table"
+             hx-get="{% url 'organizer_dashboard' %}?partial=organizer_events"
+             hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s"
+             hx-swap="outerHTML"
+             class="card-surface overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-border/60 text-sm">
+                    <thead class="bg-muted/50 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <tr>
+                            <th class="px-5 py-3">Event</th>
+                            <th class="px-5 py-3">Price</th>
+                            <th class="px-5 py-3">Tickets Sold</th>
+                            <th class="px-5 py-3">Revenue</th>
+                            <th class="px-5 py-3">Status</th>
+                            <th class="px-5 py-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border/40">
+                        {% for event in organizer_events %}
+                            <tr class="hover:bg-muted/30">
+                                <td class="px-5 py-3 font-medium"><a href="{% url 'event_detail' event.pk %}" class="hover:underline">{{ event.name }}</a></td>
+                                <td class="px-5 py-3 text-muted-foreground">{% if event.is_free %}Free{% else %}{{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }}{% endif %}</td>
+                                <td class="px-5 py-3 text-muted-foreground">{{ event.tickets_sold }}</td>
+                                <td class="px-5 py-3 text-muted-foreground">{{ CURRENCY_SYMBOL }}{{ event.revenue|floatformat:2 }}</td>
+                                <td class="px-5 py-3">
+                                    <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {% if event.status == 'published' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200{% elif event.status == 'cancelled' %}bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200{% else %}bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200{% endif %}">
+                                        {{ event.get_status_display }}
+                                    </span>
+                                </td>
+                                <td class="px-5 py-3 text-right whitespace-nowrap space-x-3">
+                                    <a href="{% url 'event_detail' event.pk %}" class="text-primary hover:underline">View</a>
+                                    <a href="{% url 'event_update' event.pk %}" class="text-amber-600 dark:text-amber-400 hover:underline">Edit</a>
+                                    <a href="{% url 'event_delete' event.pk %}" class="text-destructive hover:underline">Delete</a>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="6" class="px-5 py-10 text-center text-muted-foreground">You have not created any events yet.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endpartialdef %}
+    </section>
 </div>
 {% endblock %}

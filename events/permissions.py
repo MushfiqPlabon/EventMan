@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, cast
 
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.models import AbstractBaseUser, AbstractUser, AnonymousUser, Group
@@ -90,13 +90,13 @@ class OrganizerRequiredMixin(StrictAccessMixin):
 class EventOwnerOrAdminMixin(OrganizerRequiredMixin):
     """Restrict access to the event's organizer or a superuser."""
 
-    def get_object(self) -> _OwnedObject:
-        raise NotImplementedError
-
     def test_func(self) -> bool:
         if not super().test_func():
             return False
         if isinstance(self.request.user, AbstractUser) and self.request.user.is_superuser:
             return True
-        obj = self.get_object()
+        get_obj = getattr(self, "get_object", None)
+        if not callable(get_obj):
+            return False
+        obj = cast(_OwnedObject, get_obj())
         return bool(obj.organizer_id == self.request.user.pk)

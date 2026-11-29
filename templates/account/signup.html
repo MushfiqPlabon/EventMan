@@ -1,46 +1,29 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% load widget_tweaks %}
 
-{% block title %}{% trans "Sign Up" %}{% endblock %}
+{% block title %}{% trans "Sign Up" %} - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto flex min-h-[80vh] items-center justify-center px-4 py-12">
-    <div class="w-full max-w-md">
-        <div class="bg-card/80 backdrop-blur-xl border border-border/20 rounded-lg p-8 shadow-lg animate-fade-in-up">
-            <div class="text-center mb-8">
-                <h1 class="text-2xl font-bold">Create an Account</h1>
-                <p class="text-muted-foreground">Enter your information to get started</p>
-            </div>
-
-            <form class="signup space-y-4" id="signup_form" method="POST" action="{% url 'account_signup' %}">
-                {% csrf_token %}
-                
-                {% for field in form %}
-                    <div>
-                        <label for="{{ field.id_for_label }}" class="text-sm font-medium text-muted-foreground">{{ field.label }}</label>
-                        {{ field|add_class:"mt-1 block w-full rounded-md border-input bg-transparent p-3 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" }}
-                        {% if field.help_text %}
-                            <p class="text-muted-foreground text-xs mt-1">{{ field.help_text|safe }}</p>
-                        {% endif %}
-                        {% for error in field.errors %}
-                            <p class="text-destructive text-sm mt-1">{{ error }}</p>
-                        {% endfor %}
-                    </div>
-                {% endfor %}
-                
-                {% if redirect_field_value %}
-                <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}" />
-                {% endif %}
-                
-                <button type="submit" class="w-full inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-4 py-2 bg-primary text-primary-foreground shadow hover:bg-primary/90 hover:animate-pulse">{% trans "Sign Up" %}</button>
-            </form>
-
-            <p class="mt-6 text-center text-sm text-muted-foreground">
-                Already have an account? 
-                <a class="font-semibold text-primary hover:underline" href="{% url 'account_login' %}">Sign In</a>
-            </p>
+<div class="mx-auto flex min-h-[75vh] max-w-md items-center px-4 py-12">
+    <div class="card-surface w-full p-8 space-y-6">
+        <div class="text-center">
+            <h1 class="text-2xl font-bold tracking-tight">Create an Account</h1>
+            <p class="mt-1 text-sm text-muted-foreground">Choose your role and complete registration.</p>
         </div>
+
+        <form class="space-y-4" method="post" action="{% url 'account_signup' %}">
+            {% csrf_token %}
+            {% include "partials/_form_fields.html" %}
+            {% if redirect_field_value %}
+                <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">
+            {% endif %}
+            <button type="submit" class="btn-primary w-full">{% trans "Sign Up" %}</button>
+        </form>
+
+        <p class="text-center text-sm text-muted-foreground">
+            Already have an account?
+            <a class="font-semibold text-primary hover:underline" href="{% url 'account_login' %}">Sign In</a>
+        </p>
     </div>
 </div>
 {% endblock %}

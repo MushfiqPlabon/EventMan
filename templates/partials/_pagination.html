@@ -1,0 +1,19 @@
+{% if page_obj.has_other_pages %}
+<nav class="mt-8 flex items-center justify-between border-t border-border/60 pt-4 text-sm" aria-label="Pagination">
+    <span class="text-muted-foreground">
+        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+    </span>
+    <div class="flex items-center gap-2">
+        {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}{% if query_suffix %}{{ query_suffix }}{% endif %}"
+               {% if htmx_target %}hx-get="?page={{ page_obj.previous_page_number }}{% if query_suffix %}{{ query_suffix }}{% endif %}" hx-target="{{ htmx_target }}" hx-swap="outerHTML"{% endif %}
+               class="btn-secondary">Previous</a>
+        {% endif %}
+        {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}{% if query_suffix %}{{ query_suffix }}{% endif %}"
+               {% if htmx_target %}hx-get="?page={{ page_obj.next_page_number }}{% if query_suffix %}{{ query_suffix }}{% endif %}" hx-target="{{ htmx_target }}" hx-swap="outerHTML"{% endif %}
+               class="btn-secondary">Next</a>
+        {% endif %}
+    </div>
+</nav>
+{% endif %}

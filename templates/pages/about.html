@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}About Us - {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+    <article class="card-surface p-8 space-y-6">
+        <header class="border-b border-border/60 pb-4">
+            <h1 class="text-3xl font-bold tracking-tight">About {{ SITE_NAME }}</h1>
+            <p class="mt-2 text-sm text-muted-foreground">Purpose-built infrastructure for reliable event publishing, attendance coordination, and ticket settlement.</p>
+        </header>
+        <section class="space-y-3 text-sm leading-relaxed text-foreground/90">
+            <h2 class="text-lg font-semibold">Mission</h2>
+            <p>{{ SITE_NAME }} enables independent organizers, academic institutions, and community hosts to coordinate in-person and virtual gatherings with predictable operational control and transparent attendee communication.</p>
+        </section>
+        <section class="space-y-3 text-sm leading-relaxed text-foreground/90">
+            <h2 class="text-lg font-semibold">Design Principles</h2>
+            <p>Every workflow is structured around three commitments: rapid event discovery for attendees, isolated ownership boundaries for organizers, and verifiable transaction integrity for paid admissions.</p>
+        </section>
+        <div class="pt-2">
+            <a href="{% url 'contact' %}" class="btn-primary">Contact Our Team</a>
+        </div>
+    </article>
+</div>
+{% endblock %}

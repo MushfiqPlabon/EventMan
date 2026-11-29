@@ -1,39 +1,27 @@
 {% extends "base.html" %}
-{% load static %}
 
 {% block title %}Checkout - {{ event.name }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-8 min-h-screen flex items-center justify-center">
-    <div class="bg-card text-card-foreground rounded-lg shadow-lg p-8 max-w-md w-full animate-fade-in-up">
-        <h1 class="text-3xl font-bold text-center mb-6 text-primary">Confirm Your Purchase</h1>
-
-        <div class="mb-6 border-b border-border pb-4">
-            <h2 class="text-xl font-semibold text-foreground mb-2">{{ event.name }}</h2>
-            <p class="text-muted-foreground mb-1">Date: {{ event.date|date:"F d, Y" }}</p>
-            <p class="text-muted-foreground mb-1">Time: {{ event.time|time:"h:i A" }}</p>
-            <p class="text-muted-foreground mb-1">Location: {{ event.location }}</p>
-            <p class="text-lg font-bold text-primary mt-3">Price: BDT {{ event.ticket_price }}</p>
+<div class="mx-auto max-w-md px-4 py-16">
+    <div class="card-surface p-8 space-y-6">
+        <div class="text-center">
+            <h1 class="text-2xl font-bold tracking-tight">Confirm Ticket Purchase</h1>
+            <p class="mt-1 text-sm text-muted-foreground">Review your event details before proceeding to SSLCommerz.</p>
         </div>
 
-        <p class="text-center text-muted-foreground mb-6">
-            You are about to purchase a ticket for "{{ event.name }}".
-            Click "Proceed to Payment" to complete your purchase securely via SSLCommerz.
-        </p>
+        <div class="border-y border-border/60 py-4 space-y-1.5 text-sm">
+            <h2 class="text-base font-semibold">{{ event.name }}</h2>
+            <p class="text-muted-foreground">Date: {{ event.date|date:"F d, Y" }} at {{ event.time|time:"g:i A" }}</p>
+            <p class="text-muted-foreground">Location: {{ event.location }}</p>
+            <p class="pt-2 text-lg font-bold">Total: {{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }} ({{ CURRENCY_CODE }})</p>
+        </div>
 
-        <form action="{% url 'initiate_payment' event.pk %}" method="post" class="text-center">
+        <form action="{% url 'initiate_payment' event.pk %}" method="post" class="space-y-3">
             {% csrf_token %}
-            <button type="submit"
-                    class="btn btn-primary w-full py-3 text-lg font-semibold transition-all duration-300 ease-in-out transform hover:-translate-y-1 hover:shadow-xl">
-                Proceed to Payment
-            </button>
+            <button type="submit" class="btn-primary w-full">Proceed to Payment</button>
+            <a href="{% url 'event_detail' event.pk %}" class="btn-secondary w-full">Cancel</a>
         </form>
-
-        <div class="mt-4 text-center">
-            <a href="{% url 'event_detail' event.pk %}" class="text-sm text-muted-foreground hover:text-primary-foreground transition-colors duration-200">
-                Cancel and go back to event details
-            </a>
-        </div>
     </div>
 </div>
 {% endblock %}

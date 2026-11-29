@@ -1,42 +1,52 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
 
-{% block title %}Participant List{% endblock %}
+{% block title %}Participants - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto p-6 bg-card/80 backdrop-blur-xl border border-border/20 rounded-lg shadow-lg">
-    <h1 class="text-3xl font-bold text-primary mb-6">All Participants</h1>
+<div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">
+    <div>
+        <h1 class="text-3xl font-bold tracking-tight">Participants</h1>
+        <p class="mt-1 text-sm text-muted-foreground">Registered attendees across your managed events.</p>
+    </div>
 
-    {% if participants %}
+    <div class="card-surface overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="min-w-full">
-                <thead>
-                    <tr class="bg-muted/50 text-muted-foreground uppercase text-sm leading-normal">
-                        <th class="py-3 px-6 text-left">Username</th>
-                        <th class="py-3 px-6 text-left">Email</th>
-                        <th class="py-3 px-6 text-left">First Name</th>
-                        <th class="py-3 px-6 text-left">Last Name</th>
-                        <th class="py-3 px-6 text-left">Groups</th>
+            <table class="min-w-full divide-y divide-border/60 text-sm">
+                <thead class="bg-muted/50 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <tr>
+                        <th class="px-5 py-3">Username</th>
+                        <th class="px-5 py-3">Email</th>
+                        <th class="px-5 py-3">Name</th>
+                        <th class="px-5 py-3">Events Joined</th>
+                        <th class="px-5 py-3">Roles</th>
                     </tr>
                 </thead>
-                <tbody class="text-foreground text-sm font-light">
+                <tbody class="divide-y divide-border/40">
                     {% for participant in participants %}
-                    <tr class="border-b border-border/20 hover:bg-muted/50 transition-colors duration-200">
-                        <td class="py-3 px-6 text-left whitespace-nowrap">{{ participant.username }}</td>
-                        <td class="py-3 px-6 text-left">{{ participant.email }}</td>
-                        <td class="py-3 px-6 text-left">{{ participant.first_name }}</td>
-                        <td class="py-3 px-6 text-left">{{ participant.last_name }}</td>
-                        <td class="py-3 px-6 text-left">
-                            {% for group in participant.groups.all %}
-                                <span class="inline-block bg-primary/20 text-primary-foreground text-xs font-semibold mr-1 px-2.5 py-0.5 rounded-full">{{ group.name }}</span>
-                            {% endfor %}
-                        </td>
-                    </tr>
+                        <tr class="hover:bg-muted/30">
+                            <td class="px-5 py-3 font-medium">{{ participant.username }}</td>
+                            <td class="px-5 py-3 text-muted-foreground">{{ participant.email|default:"—" }}</td>
+                            <td class="px-5 py-3">{{ participant.get_full_name|default:"—" }}</td>
+                            <td class="px-5 py-3 text-muted-foreground">{{ participant.event_count }}</td>
+                            <td class="px-5 py-3">
+                                {% for group in participant.groups.all %}
+                                    <span class="inline-flex rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground mr-1">{{ group.name }}</span>
+                                {% empty %}
+                                    <span class="text-xs text-muted-foreground">—</span>
+                                {% endfor %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="5" class="px-5 py-10 text-center text-muted-foreground">No participants found.</td>
+                        </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-    {% else %}
-        <p class="text-muted-foreground text-center text-lg">😔 No participants found.</p>
-    {% endif %}
+        <div class="px-5 pb-4">
+            {% include "partials/_pagination.html" with page_obj=page_obj %}
+        </div>
+    </div>
 </div>
 {% endblock %}

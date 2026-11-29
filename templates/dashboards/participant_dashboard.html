@@ -1,70 +1,86 @@
 {% extends "base.html" %}
-{% load i18n %}
 
-{% block title %}{% trans "Participant Dashboard" %}{% endblock %}
+{% block title %}Participant Dashboard - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-12">
-    <div class="mb-12">
-        <h1 class="text-4xl font-bold tracking-tighter">Welcome, {{ user.first_name|default:user.username }}!</h1>
-        <p class="text-muted-foreground mt-2">Here's a summary of your activity.</p>
-    </div>
-
-    <!-- My RSVP'd Events -->
-    <div class="mb-12">
-        <h2 class="text-2xl font-bold mb-6">My Upcoming Events</h2>
-        {% if upcoming_events %}
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {% for event in upcoming_events %}
-                    <div class="bg-card/60 backdrop-blur-xl border rounded-xl overflow-hidden shadow-lg transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
-                        <a href="{% url 'event_detail' event.pk %}">
-                            <img src="{{ event.image.url }}" alt="{{ event.name }}" class="w-full h-48 object-cover">
-                        </a>
-                        <div class="p-6">
-                            <h3 class="font-semibold text-lg mb-2"><a href="{% url 'event_detail' event.pk %}">{{ event.name }}</a></h3>
-                            <p class="text-sm text-muted-foreground">{{ event.date|date:"l, F d, Y" }}</p>
-                        </div>
-                    </div>
-                {% endfor %}
-            </div>
-        {% else %}
-            <div class="text-center py-12 bg-card/60 backdrop-blur-xl border rounded-lg shadow-lg animate-fade-in-up">
-                <p class="text-muted-foreground">You have no upcoming events.</p>
-                <a href="{% url 'event_list' %}" class="mt-4 inline-flex items-center justify-center rounded-md text-sm font-medium h-9 px-4 py-2 bg-primary text-primary-foreground shadow hover:bg-primary/90 hover:animate-pulse">Browse Events</a>
-            </div>
-        {% endif %}
-    </div>
-
-    <!-- Past Events -->
-    <div class="mb-12">
-        <h2 class="text-2xl font-bold mb-6">My Past Events</h2>
-        {% if past_events %}
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {% for event in past_events %}
-                    <div class="bg-card/60 backdrop-blur-xl border rounded-xl overflow-hidden shadow-lg transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
-                        <a href="{% url 'event_detail' event.pk %}">
-                            <img src="{{ event.image.url }}" alt="{{ event.name }}" class="w-full h-48 object-cover">
-                        </a>
-                        <div class="p-6">
-                            <h3 class="font-semibold text-lg mb-2"><a href="{% url 'event_detail' event.pk %}">{{ event.name }}</a></h3>
-                            <p class="text-sm text-muted-foreground">{{ event.date|date:"l, F d, Y" }}</p>
-                        </div>
-                    </div>
-                {% endfor %}
-            </div>
-        {% else %}
-            <div class="text-center py-12 bg-card/60 backdrop-blur-xl border rounded-lg shadow-lg animate-fade-in-up">
-                <p class="text-muted-foreground">You have no past events.</p>
-            </div>
-        {% endif %}
-    </div>
-
-    <!-- Payment History -->
+<div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-12">
     <div>
-        <h2 class="text-2xl font-bold mb-6">Payment History</h2>
-        <div hx-get="{% url 'participant_payments_htmx' %}" hx-trigger="every 10s" hx-swap="outerHTML">
-            {% include 'events/_participant_payments.html' %}
-        </div>
+        <h1 class="text-3xl font-bold tracking-tight">Welcome, {{ user.first_name|default:user.username }}</h1>
+        <p class="mt-1 text-sm text-muted-foreground">Your upcoming schedule, past events, and payment receipts.</p>
     </div>
+
+    <section class="space-y-4">
+        <h2 class="text-xl font-semibold">Upcoming Events</h2>
+        {% if upcoming_events %}
+            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {% for event in upcoming_events %}
+                    {% include "partials/_event_card.html" %}
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card-surface p-8 text-center">
+                <p class="text-sm text-muted-foreground mb-4">You have no upcoming events yet.</p>
+                <a href="{% url 'event_list' %}" class="btn-primary">Browse Events</a>
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="space-y-4">
+        <h2 class="text-xl font-semibold">Past Events</h2>
+        {% if past_events %}
+            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {% for event in past_events %}
+                    {% include "partials/_event_card.html" %}
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card-surface p-8 text-center text-sm text-muted-foreground">
+                No past events recorded.
+            </div>
+        {% endif %}
+    </section>
+
+    <section class="space-y-4">
+        <h2 class="text-xl font-semibold">Payment History</h2>
+        {% partialdef participant_payments inline %}
+        <div id="participant-payments-table"
+             hx-get="{% url 'participant_dashboard' %}?partial=participant_payments&amp;page={{ payments_page.number }}"
+             hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s"
+             hx-swap="outerHTML"
+             class="card-surface overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-border/60 text-sm">
+                    <thead class="bg-muted/50 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <tr>
+                            <th class="px-5 py-3">Event</th>
+                            <th class="px-5 py-3">Amount</th>
+                            <th class="px-5 py-3">Status</th>
+                            <th class="px-5 py-3">Transaction ID</th>
+                            <th class="px-5 py-3">Date</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border/40">
+                        {% for payment in payments_page %}
+                            <tr class="hover:bg-muted/30">
+                                <td class="px-5 py-3 font-medium"><a href="{% url 'event_detail' payment.event.pk %}" class="hover:underline">{{ payment.event.name }}</a></td>
+                                <td class="px-5 py-3">{{ CURRENCY_SYMBOL }}{{ payment.amount|floatformat:2 }}</td>
+                                <td class="px-5 py-3">{% include "partials/_payment_status_badge.html" %}</td>
+                                <td class="px-5 py-3 font-mono text-xs text-muted-foreground">{{ payment.transaction_id }}</td>
+                                <td class="px-5 py-3 text-muted-foreground">{{ payment.created|date:"M d, Y" }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="px-5 py-10 text-center text-muted-foreground">You have not made any payments yet.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-5 pb-4">
+                {% include "partials/_pagination.html" with page_obj=payments_page query_suffix="&partial=participant_payments" htmx_target="#participant-payments-table" %}
+            </div>
+        </div>
+        {% endpartialdef %}
+    </section>
 </div>
 {% endblock %}
