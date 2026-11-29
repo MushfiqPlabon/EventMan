@@ -16,21 +16,36 @@ cloudinary==1.44.1
 django==6.0.10
     # via
     #   django-allauth
+    #   django-cotton
+    #   django-filter
     #   django-htmx
     #   django-redis
+    #   django-stubs-ext
+    #   django-tables2
     #   eventman
+    #   neapolitan
 django-allauth==65.12.1
+    # via eventman
+django-cotton==2.9.0
     # via eventman
 django-environ==0.14.0
     # via eventman
+django-filter==26.2
+    # via neapolitan
 django-htmx==1.26.0
     # via eventman
 django-redis==6.0.0
+    # via eventman
+django-stubs-ext==6.1.2
+    # via eventman
+django-tables2==3.0.1
     # via eventman
 gunicorn==23.0.0
     # via eventman
 idna==3.11
     # via requests
+neapolitan==26.1
+    # via eventman
 packaging==25.0
     # via gunicorn
 pillow==12.0.0
@@ -49,8 +64,10 @@ sqlparse==0.5.3
     # via django
 sslcommerz-python-api==2.0.0
     # via eventman
-typing-extensions==4.15.0 ; python_full_version < '3.13'
-    # via psycopg
+typing-extensions==4.15.0
+    # via
+    #   django-stubs-ext
+    #   psycopg
 tzdata==2025.2 ; sys_platform == 'win32'
     # via
     #   django

@@ -14,6 +14,10 @@ dependencies = [
     "django-redis>=5.4.0",
     "cloudinary>=1.41.0",
     "sslcommerz-python-api>=2.0.0",
+    "django-stubs-ext>=6.1.0",
+    "neapolitan>=26.0",
+    "django-tables2>=2.7.0",
+    "django-cotton>=2.0.0",
 ]
 
 [dependency-groups]
@@ -68,5 +72,8 @@ module = [
     "allauth.*",
     "django_htmx.*",
     "debug_toolbar.*",
+    "neapolitan.*",
+    "django_tables2.*",
+    "django_cotton.*",
 ]
 ignore_missing_imports = true
