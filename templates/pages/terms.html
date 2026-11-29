@@ -1,26 +1,9 @@
 {% extends "base.html" %}
-
 {% block title %}Terms of Service - {{ SITE_NAME }}{% endblock %}
-
 {% block content %}
-<div class="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-    <article class="card-surface p-8 space-y-6">
-        <header class="border-b border-border/60 pb-4">
-            <h1 class="text-3xl font-bold tracking-tight">Terms of Service</h1>
-            <p class="mt-2 text-sm text-muted-foreground">Governing terms for organizers and participants using {{ SITE_NAME }}.</p>
-        </header>
-        <section class="space-y-2 text-sm leading-relaxed text-foreground/90">
-            <h2 class="text-base font-semibold">1. Account Responsibilities</h2>
-            <p>Users must provide accurate registration information, maintain credential confidentiality, and select only the account role appropriate for their intended participation.</p>
-        </section>
-        <section class="space-y-2 text-sm leading-relaxed text-foreground/90">
-            <h2 class="text-base font-semibold">2. Organizer Obligations</h2>
-            <p>Organizers are solely responsible for event accuracy, schedule updates, lawful content, and fulfillment of admissions sold or reserved through the platform.</p>
-        </section>
-        <section class="space-y-2 text-sm leading-relaxed text-foreground/90">
-            <h2 class="text-base font-semibold">3. Ticket Purchases & Acceptable Use</h2>
-            <p>Paid admissions become valid only upon server-side confirmation from the payment gateway. Attempting to bypass payment controls, probe unauthorized endpoints, or disrupt service availability is strictly prohibited.</p>
-        </section>
-    </article>
-</div>
+<c-page title="Terms of Service" subtitle="Governing terms for organizers and participants using {{ SITE_NAME }}.">
+    <section class="space-y-2"><h2 class="text-base font-semibold">1. Account Responsibilities</h2><p>Users must provide accurate registration information, maintain credential confidentiality, and select only the account role appropriate for their intended participation.</p></section>
+    <section class="space-y-2"><h2 class="text-base font-semibold">2. Organizer Obligations</h2><p>Organizers are solely responsible for event accuracy, schedule updates, lawful content, and fulfillment of admissions sold or reserved through the platform.</p></section>
+    <section class="space-y-2"><h2 class="text-base font-semibold">3. Ticket Purchases & Acceptable Use</h2><p>Paid admissions become valid only upon server-side confirmation from the payment gateway. Attempting to bypass payment controls, probe unauthorized endpoints, or disrupt service availability is strictly prohibited.</p></section>
+</c-page>
 {% endblock %}

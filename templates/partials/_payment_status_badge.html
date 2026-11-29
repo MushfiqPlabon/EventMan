@@ -1,3 +1,1 @@
-<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {% if payment.status == 'valid' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200{% elif payment.status == 'failed' %}bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200{% else %}bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200{% endif %}">
-    {{ payment.get_status_display }}
-</span>
+<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {% if record.status == 'valid' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200{% elif record.status == 'failed' %}bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200{% else %}bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200{% endif %}">{{ record.get_status_display }}</span>

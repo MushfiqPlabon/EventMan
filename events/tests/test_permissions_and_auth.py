@@ -63,8 +63,8 @@ def test_participant_forbidden_from_admin_and_organizer_routes(
         f"{reverse('admin_dashboard')}?partial=admin_stats",
         f"{reverse('admin_dashboard')}?partial=admin_payments",
         reverse("organizer_dashboard"),
-        reverse("event_create"),
-        reverse("category_create"),
+        reverse("events-create"),
+        reverse("categories-create"),
         reverse("participant_list"),
     ]
     for url in protected_urls:
@@ -83,8 +83,8 @@ def test_organizer_cannot_access_admin_or_edit_other_organizer_event(
     client.force_login(organizer_user)
 
     assert client.get(reverse("admin_dashboard")).status_code == 403
-    assert client.get(reverse("event_update", kwargs={"pk": other_event.pk})).status_code == 403
-    assert client.post(reverse("event_delete", kwargs={"pk": other_event.pk})).status_code == 403
+    assert client.get(reverse("events-update", kwargs={"pk": other_event.pk})).status_code == 403
+    assert client.post(reverse("events-delete", kwargs={"pk": other_event.pk})).status_code == 403
 
 
 @pytest.mark.django_db
@@ -103,7 +103,7 @@ def test_admin_edit_preserves_original_organizer(
     )
     client.force_login(admin_user)
     response = client.post(
-        reverse("event_update", kwargs={"pk": event.pk}),
+        reverse("events-update", kwargs={"pk": event.pk}),
         {
             "name": "Updated Title",
             "description": event.description,

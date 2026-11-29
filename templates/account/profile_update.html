@@ -4,19 +4,17 @@
 
 {% block content %}
 <div class="mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:px-8">
-    <div class="card-surface p-6 sm:p-8">
+    <c-card class="p-6 sm:p-8">
         <div class="border-b border-border/60 pb-4 mb-6">
             <h1 class="text-2xl font-bold tracking-tight">Edit Profile</h1>
             <p class="mt-1 text-sm text-muted-foreground">Update your account identity and contact preferences.</p>
         </div>
-
         {% if user.profile.profile_picture %}
             <div class="mb-6 flex items-center gap-4">
                 <img src="{{ user.profile.profile_picture.url }}" alt="Current profile picture" class="h-16 w-16 rounded-full object-cover border border-border">
                 <span class="text-xs text-muted-foreground">Current profile picture</span>
             </div>
         {% endif %}
-
         <form method="post" enctype="multipart/form-data" class="space-y-5">
             {% csrf_token %}
             {% include "partials/_form_fields.html" %}
@@ -25,6 +23,6 @@
                 <button type="submit" class="btn-primary">Save Profile</button>
             </div>
         </form>
-    </div>
+    </c-card>
 </div>
 {% endblock %}

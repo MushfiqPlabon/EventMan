@@ -4,18 +4,14 @@
 
 {% block content %}
 <div class="mx-auto max-w-md px-4 py-16">
-    <div class="card-surface p-8 text-center space-y-5">
-        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-2xl">
-            ✓
-        </div>
+    <c-card class="p-8 text-center space-y-5">
+        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-2xl">✓</div>
         <h1 class="text-2xl font-bold tracking-tight">Payment Confirmed</h1>
-        <p class="text-sm text-muted-foreground">
-            Your ticket for <strong>{{ event.name }}</strong> has been confirmed and added to your dashboard.
-        </p>
+        <p class="text-sm text-muted-foreground">Your ticket for <strong>{{ event.name }}</strong> has been confirmed and added to your dashboard.</p>
         <div class="flex flex-col sm:flex-row gap-3 pt-2">
-            <a href="{% url 'event_detail' event.pk %}" class="btn-secondary flex-1">View Event</a>
+            <a href="{% url 'events-detail' event.pk %}" class="btn-secondary flex-1">View Event</a>
             <a href="{% url 'participant_dashboard' %}" class="btn-primary flex-1">My Dashboard</a>
         </div>
-    </div>
+    </c-card>
 </div>
 {% endblock %}

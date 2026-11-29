@@ -4,24 +4,22 @@
 
 {% block content %}
 <div class="mx-auto max-w-md px-4 py-16">
-    <div class="card-surface p-8 space-y-6">
+    <c-card class="p-8 space-y-6">
         <div class="text-center">
             <h1 class="text-2xl font-bold tracking-tight">Confirm Ticket Purchase</h1>
             <p class="mt-1 text-sm text-muted-foreground">Review your event details before proceeding to SSLCommerz.</p>
         </div>
-
         <div class="border-y border-border/60 py-4 space-y-1.5 text-sm">
             <h2 class="text-base font-semibold">{{ event.name }}</h2>
             <p class="text-muted-foreground">Date: {{ event.date|date:"F d, Y" }} at {{ event.time|time:"g:i A" }}</p>
             <p class="text-muted-foreground">Location: {{ event.location }}</p>
             <p class="pt-2 text-lg font-bold">Total: {{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }} ({{ CURRENCY_CODE }})</p>
         </div>
-
         <form action="{% url 'initiate_payment' event.pk %}" method="post" class="space-y-3">
             {% csrf_token %}
             <button type="submit" class="btn-primary w-full">Proceed to Payment</button>
-            <a href="{% url 'event_detail' event.pk %}" class="btn-secondary w-full">Cancel</a>
+            <a href="{% url 'events-detail' event.pk %}" class="btn-secondary w-full">Cancel</a>
         </form>
-    </div>
+    </c-card>
 </div>
 {% endblock %}

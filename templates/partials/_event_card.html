@@ -1,34 +1,22 @@
 <article class="card-surface overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md">
-    <a href="{% url 'event_detail' event.pk %}" class="block aspect-video w-full bg-muted overflow-hidden">
+    <a href="{% url 'events-detail' event.pk %}" class="block aspect-video w-full bg-muted overflow-hidden">
         {% if event.image %}
             <img src="{{ event.image.url }}" alt="{{ event.name }}" class="h-full w-full object-cover" loading="lazy">
         {% else %}
-            <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/15 to-secondary text-sm font-medium text-muted-foreground">
-                {{ event.category.name|default:"Event" }}
-            </div>
+            <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/15 to-secondary text-sm font-medium text-muted-foreground">{{ event.category.name|default:"Event" }}</div>
         {% endif %}
     </a>
     <div class="flex flex-1 flex-col p-5">
         <div class="mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>{{ event.date|date:"M d, Y" }}</span>
-            {% if event.category %}
-                <span class="rounded-full bg-secondary px-2.5 py-0.5 font-medium text-secondary-foreground">{{ event.category.name }}</span>
-            {% endif %}
+            {% if event.category %}<span class="rounded-full bg-secondary px-2.5 py-0.5 font-medium text-secondary-foreground">{{ event.category.name }}</span>{% endif %}
         </div>
-        <h3 class="text-lg font-semibold leading-snug mb-1.5">
-            <a href="{% url 'event_detail' event.pk %}" class="hover:underline">{{ event.name }}</a>
-        </h3>
+        <h3 class="text-lg font-semibold leading-snug mb-1.5"><a href="{% url 'events-detail' event.pk %}" class="hover:underline">{{ event.name }}</a></h3>
         <p class="text-xs text-muted-foreground mb-3">{{ event.location }}</p>
         <p class="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">{{ event.description }}</p>
         <div class="flex items-center justify-between pt-3 border-t border-border/50">
-            <span class="text-sm font-semibold">
-                {% if event.is_free %}
-                    Free
-                {% else %}
-                    {{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }}
-                {% endif %}
-            </span>
-            <a href="{% url 'event_detail' event.pk %}" class="btn-primary">View Details</a>
+            <span class="text-sm font-semibold">{% if event.is_free %}Free{% else %}{{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }}{% endif %}</span>
+            <a href="{% url 'events-detail' event.pk %}" class="btn-primary">View Details</a>
         </div>
     </div>
 </article>

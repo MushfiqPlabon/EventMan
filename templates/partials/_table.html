@@ -1,0 +1,17 @@
+{% extends "django_tables2/table.html" %}
+{% load django_tables2 %}
+
+{% block table-wrapper %}
+<div class="overflow-x-auto">
+    {% block table %}{{ block.super }}{% endblock %}
+    {% if table.page and table.paginator.num_pages > 1 %}
+        <div class="px-5 pb-4">
+            {% include "partials/_pagination.html" with page_obj=table.page query_suffix=table_query_suffix htmx_target=table_htmx_target %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block table.tbody.empty_text %}
+<tr><td colspan="{{ table.columns|length }}" class="px-5 py-10 text-center text-muted-foreground">{{ table.empty_text }}</td></tr>
+{% endblock %}

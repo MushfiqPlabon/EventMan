@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load django_tables2 %}
 
 {% block title %}Admin Dashboard - {{ SITE_NAME }}{% endblock %}
 
@@ -10,72 +11,22 @@
     </div>
 
     {% partialdef admin_stats inline %}
-    <div id="admin-stats-cards"
-         hx-get="{% url 'admin_dashboard' %}?partial=admin_stats"
-         hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s"
-         hx-swap="outerHTML"
-         class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="card-surface p-5">
-            <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total Revenue</p>
-            <p class="mt-2 text-2xl font-bold">{{ CURRENCY_SYMBOL }}{{ stats.total_revenue|floatformat:2 }}</p>
-        </div>
-        <div class="card-surface p-5">
-            <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Tickets Sold</p>
-            <p class="mt-2 text-2xl font-bold">{{ stats.total_tickets_sold }}</p>
-        </div>
-        <div class="card-surface p-5">
-            <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total Events</p>
-            <p class="mt-2 text-2xl font-bold">{{ stats.total_events }}</p>
-        </div>
-        <div class="card-surface p-5">
-            <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total Users</p>
-            <p class="mt-2 text-2xl font-bold">{{ stats.total_users }}</p>
-        </div>
+    <div id="admin-stats-cards" hx-get="{% url 'admin_dashboard' %}?partial=admin_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <c-stat-card label="Total Revenue" value="{{ CURRENCY_SYMBOL }}{{ stats.total_revenue|floatformat:2 }}" />
+        <c-stat-card label="Tickets Sold" :value="stats.total_tickets_sold" />
+        <c-stat-card label="Total Events" :value="stats.total_events" />
+        <c-stat-card label="Total Users" :value="stats.total_users" />
     </div>
     {% endpartialdef %}
 
     <section class="space-y-4">
         <h2 class="text-xl font-semibold">Recent Payments</h2>
         {% partialdef admin_payments inline %}
-        <div id="admin-payments-table"
-             hx-get="{% url 'admin_dashboard' %}?partial=admin_payments&amp;page={{ payments_page.number }}"
-             hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s"
-             hx-swap="outerHTML"
-             class="card-surface overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-border/60 text-sm">
-                    <thead class="bg-muted/50 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        <tr>
-                            <th class="px-5 py-3">Transaction ID</th>
-                            <th class="px-5 py-3">Customer</th>
-                            <th class="px-5 py-3">Event</th>
-                            <th class="px-5 py-3">Amount</th>
-                            <th class="px-5 py-3">Status</th>
-                            <th class="px-5 py-3">Date</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-border/40">
-                        {% for payment in payments_page %}
-                            <tr class="hover:bg-muted/30">
-                                <td class="px-5 py-3 font-mono text-xs">{{ payment.transaction_id }}</td>
-                                <td class="px-5 py-3 text-muted-foreground">{{ payment.user.email|default:payment.user.username }}</td>
-                                <td class="px-5 py-3"><a href="{% url 'event_detail' payment.event.pk %}" class="text-primary hover:underline">{{ payment.event.name }}</a></td>
-                                <td class="px-5 py-3">{{ CURRENCY_SYMBOL }}{{ payment.amount|floatformat:2 }}</td>
-                                <td class="px-5 py-3">{% include "partials/_payment_status_badge.html" %}</td>
-                                <td class="px-5 py-3 text-muted-foreground">{{ payment.created|date:"M d, Y" }}</td>
-                            </tr>
-                        {% empty %}
-                            <tr>
-                                <td colspan="6" class="px-5 py-10 text-center text-muted-foreground">No payments recorded yet.</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            <div class="px-5 pb-4">
-                {% include "partials/_pagination.html" with page_obj=payments_page query_suffix="&partial=admin_payments" htmx_target="#admin-payments-table" %}
-            </div>
-        </div>
+        <c-card id="admin-payments-table" hx-get="{% url 'admin_dashboard' %}?partial=admin_payments&amp;page={{ payments_table.page.number }}" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" class="overflow-hidden">
+            {% with table_query_suffix="&partial=admin_payments" table_htmx_target="#admin-payments-table" %}
+                {% render_table payments_table %}
+            {% endwith %}
+        </c-card>
         {% endpartialdef %}
     </section>
 </div>

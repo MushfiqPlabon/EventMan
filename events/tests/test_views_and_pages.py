@@ -23,8 +23,8 @@ if TYPE_CHECKING:
     "url_name",
     [
         "home",
-        "event_list",
-        "category_list",
+        "events-list",
+        "categories-list",
         "contact",
         "about",
         "features",
@@ -83,7 +83,9 @@ def test_dashboards_render_full_and_htmx_partials(
     )
 
     client.force_login(admin_user)
-    assert client.get(reverse("admin_dashboard")).status_code == 200
+    admin_resp = client.get(reverse("admin_dashboard"))
+    assert admin_resp.status_code == 200
+    assert "txn_dash_1" in admin_resp.content.decode()
     assert (
         client.get(
             f"{reverse('admin_dashboard')}?partial=admin_payments",
@@ -93,7 +95,9 @@ def test_dashboards_render_full_and_htmx_partials(
     )
 
     client.force_login(organizer_user)
-    assert client.get(reverse("organizer_dashboard")).status_code == 200
+    org_resp = client.get(reverse("organizer_dashboard"))
+    assert org_resp.status_code == 200
+    assert "Edit" in org_resp.content.decode()
     assert (
         client.get(
             f"{reverse('organizer_dashboard')}?partial=organizer_events",
@@ -101,9 +105,26 @@ def test_dashboards_render_full_and_htmx_partials(
         ).status_code
         == 200
     )
+    create_ev = client.post(
+        reverse("events-create"),
+        {
+            "name": "Neapolitan Conf",
+            "description": "Created via CRUDView",
+            "date": "2027-05-01",
+            "time": "10:00",
+            "location": "Main Hall",
+            "ticket_price": "0.00",
+            "status": Event.Status.PUBLISHED,
+        },
+        follow=True,
+    )
+    assert create_ev.status_code == 200
+    assert "Neapolitan Conf" in create_ev.content.decode()
 
     client.force_login(participant_user)
-    assert client.get(reverse("participant_dashboard")).status_code == 200
+    part_resp = client.get(reverse("participant_dashboard"))
+    assert part_resp.status_code == 200
+    assert "txn_dash_1" in part_resp.content.decode()
     assert (
         client.get(
             f"{reverse('participant_dashboard')}?partial=participant_payments",
@@ -163,7 +184,7 @@ def test_contact_form_sends_email_and_category_crud(
 
     client.force_login(organizer_user)
     create_resp = client.post(
-        reverse("category_create"),
+        reverse("categories-create"),
         {"name": "Science", "description": "STEM gatherings"},
         follow=True,
     )

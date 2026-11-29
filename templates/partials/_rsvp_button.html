@@ -1,10 +1,14 @@
-<button hx-post="{% url 'rsvp_toggle' event.pk %}"
-        hx-swap="outerHTML"
-        hx-disabled-elt="this"
-        class="w-full {% if is_attending %}btn-secondary{% else %}btn-primary{% endif %}">
-    {% if is_attending %}
-        Attending (Cancel RSVP)
-    {% else %}
-        RSVP for Free
-    {% endif %}
+<button hx-post="{% url 'rsvp_toggle' event.pk %}" hx-swap="outerHTML" hx-disabled-elt="this" class="w-full {% if is_attending %}btn-secondary{% else %}btn-primary{% endif %}">
+    {% if is_attending %}Attending (Cancel RSVP){% else %}RSVP for Free{% endif %}
 </button>
+{% if participant_count is not None %}
+    <span id="participant-count" hx-swap-oob="true">{{ participant_count }}</span>
+{% endif %}
+{% if toast_message %}
+    <div hx-swap-oob="beforeend:#toast-container">
+        <div role="status" class="toast-alert bg-emerald-600 text-white">
+            <span>{{ toast_message }}</span>
+            <button type="button" data-dismiss-toast aria-label="Dismiss notification" class="rounded px-1.5 py-0.5 text-white/80 hover:text-white">×</button>
+        </div>
+    </div>
+{% endif %}

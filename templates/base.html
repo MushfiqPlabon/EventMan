@@ -5,93 +5,74 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
     <script nonce="{{ csp_nonce }}">
-        (function () {
-            try {
-                var saved = window.localStorage.getItem("theme");
-                var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-                if (saved === "dark" || (!saved && prefersDark)) {
-                    document.documentElement.classList.add("dark");
-                }
-            } catch (e) {}
-        })();
+        try {
+            var t = localStorage.getItem("theme");
+            if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches)) {
+                document.documentElement.classList.add("dark");
+            }
+        } catch (e) {}
     </script>
     <link rel="stylesheet" href="{% static 'dist/output.css' %}">
     {% htmx_script %}
     <script src="{% static 'dist/app.js' %}" defer></script>
 </head>
-<body class="relative min-h-screen flex flex-col font-sans antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body class="relative min-h-screen flex flex-col font-sans antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' hx-indicator="#global-progress-bar">
     <div id="global-progress-bar" aria-hidden="true"></div>
-
-    <div class="fixed inset-0 -z-10 h-full w-full bg-background">
-        <div class="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-secondary/20"></div>
-    </div>
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex max-w-sm flex-col gap-2" aria-live="polite"></div>
+    <div class="fixed inset-0 -z-10 h-full w-full bg-background"><div class="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-secondary/20"></div></div>
 
     <header class="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur-md">
         <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
             <div class="flex items-center gap-6">
-                <a href="{% url 'home' %}" class="flex items-center gap-2 text-lg font-bold tracking-tight">
-                    <span>{{ SITE_NAME }}</span>
-                </a>
+                <a href="{% url 'home' %}" class="text-lg font-bold tracking-tight">{{ SITE_NAME }}</a>
                 <nav class="hidden md:flex items-center gap-5 text-sm font-medium" aria-label="Primary">
-                    <a href="{% url 'event_list' %}" class="text-muted-foreground hover:text-foreground transition-colors">Events</a>
-                    <a href="{% url 'category_list' %}" class="text-muted-foreground hover:text-foreground transition-colors">Categories</a>
-                    {% if is_organizer %}
-                        <a href="{% url 'participant_list' %}" class="text-muted-foreground hover:text-foreground transition-colors">Participants</a>
-                    {% endif %}
+                    <a href="{% url 'events-list' %}" class="text-muted-foreground hover:text-foreground">Events</a>
+                    <a href="{% url 'categories-list' %}" class="text-muted-foreground hover:text-foreground">Categories</a>
+                    {% if is_organizer %}<a href="{% url 'participant_list' %}" class="text-muted-foreground hover:text-foreground">Participants</a>{% endif %}
                 </nav>
             </div>
-
             <div class="flex items-center gap-2 sm:gap-3">
                 <div class="hidden md:flex items-center gap-3 text-sm font-medium">
                     {% if user.is_authenticated %}
-                        <a href="{% url 'dashboard_redirect' %}" class="text-muted-foreground hover:text-foreground transition-colors">Dashboard</a>
-                        <a href="{% url 'profile' %}" class="text-muted-foreground hover:text-foreground transition-colors">Profile</a>
+                        <a href="{% url 'dashboard_redirect' %}" class="text-muted-foreground hover:text-foreground">Dashboard</a>
+                        <a href="{% url 'profile' %}" class="text-muted-foreground hover:text-foreground">Profile</a>
                         <a href="{% url 'account_logout' %}" class="btn-secondary">Logout</a>
                     {% else %}
-                        <a href="{% url 'account_login' %}" class="text-muted-foreground hover:text-foreground transition-colors">Sign In</a>
+                        <a href="{% url 'account_login' %}" class="text-muted-foreground hover:text-foreground">Sign In</a>
                         <a href="{% url 'account_signup' %}" class="btn-primary">Sign Up</a>
                     {% endif %}
                 </div>
-
-                <button id="darkModeToggle" type="button" aria-label="Toggle color theme" aria-pressed="false" class="inline-flex h-10 w-10 items-center justify-center rounded-md border border-input bg-background text-sm hover:bg-accent transition-colors">
-                    <span class="dark:hidden" aria-hidden="true">🌙</span>
-                    <span class="hidden dark:inline" aria-hidden="true">☀️</span>
+                <button id="darkModeToggle" type="button" aria-label="Toggle color theme" aria-pressed="false" class="inline-flex h-10 w-10 items-center justify-center rounded-md border border-input bg-background text-sm hover:bg-accent">
+                    <span class="dark:hidden" aria-hidden="true">🌙</span><span class="hidden dark:inline" aria-hidden="true">☀️</span>
                 </button>
-
-                <button id="mobileMenuToggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobileNavMenu" class="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-md border border-input bg-background hover:bg-accent">
-                    <span aria-hidden="true">☰</span>
-                </button>
+                <details class="relative md:hidden">
+                    <summary aria-label="Toggle navigation menu" class="list-none cursor-pointer inline-flex h-10 w-10 items-center justify-center rounded-md border border-input bg-background hover:bg-accent">☰</summary>
+                    <nav class="absolute right-0 mt-2 w-56 rounded-lg border border-border bg-card p-2 shadow-lg space-y-1 text-sm font-medium" aria-label="Mobile Navigation">
+                        <a href="{% url 'events-list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Events</a>
+                        <a href="{% url 'categories-list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Categories</a>
+                        {% if is_organizer %}<a href="{% url 'participant_list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Participants</a>{% endif %}
+                        {% if user.is_authenticated %}
+                            <a href="{% url 'dashboard_redirect' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Dashboard</a>
+                            <a href="{% url 'profile' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Profile</a>
+                            <a href="{% url 'account_logout' %}" class="block rounded-md px-3 py-2 text-destructive hover:bg-accent">Logout</a>
+                        {% else %}
+                            <a href="{% url 'account_login' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Sign In</a>
+                            <a href="{% url 'account_signup' %}" class="block rounded-md px-3 py-2 bg-primary text-primary-foreground text-center">Sign Up</a>
+                        {% endif %}
+                    </nav>
+                </details>
             </div>
         </div>
-
-        <nav id="mobileNavMenu" class="hidden md:hidden border-t border-border/60 bg-background px-4 py-4 space-y-2 text-sm font-medium" aria-label="Mobile Navigation">
-            <a href="{% url 'event_list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Events</a>
-            <a href="{% url 'category_list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Categories</a>
-            {% if is_organizer %}
-                <a href="{% url 'participant_list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Participants</a>
-            {% endif %}
-            {% if user.is_authenticated %}
-                <a href="{% url 'dashboard_redirect' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Dashboard</a>
-                <a href="{% url 'profile' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Profile</a>
-                <a href="{% url 'account_logout' %}" class="block rounded-md px-3 py-2 text-destructive hover:bg-accent">Logout</a>
-            {% else %}
-                <a href="{% url 'account_login' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Sign In</a>
-                <a href="{% url 'account_signup' %}" class="block rounded-md px-3 py-2 bg-primary text-primary-foreground text-center">Sign Up</a>
-            {% endif %}
-        </nav>
     </header>
 
     <main class="flex-1">
         {% if messages %}
             <div class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8 space-y-2">
                 {% for message in messages %}
-                    <div role="status" class="rounded-lg px-4 py-3 text-sm font-medium text-white shadow {% if 'success' in message.tags %}bg-emerald-600{% elif 'error' in message.tags %}bg-red-600{% elif 'warning' in message.tags %}bg-amber-600{% else %}bg-slate-700{% endif %}">
-                        {{ message }}
-                    </div>
+                    <div role="status" class="rounded-lg px-4 py-3 text-sm font-medium text-white shadow {% if 'success' in message.tags %}bg-emerald-600{% elif 'error' in message.tags %}bg-red-600{% elif 'warning' in message.tags %}bg-amber-600{% else %}bg-slate-700{% endif %}">{{ message }}</div>
                 {% endfor %}
             </div>
         {% endif %}
-
         {% block content %}{% endblock %}
     </main>
 
@@ -99,33 +80,13 @@
         <div class="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-12 sm:px-6 md:grid-cols-4 lg:px-8">
             <div class="col-span-2 md:col-span-1">
                 <a href="{% url 'home' %}" class="text-lg font-bold tracking-tight">{{ SITE_NAME }}</a>
-                <p class="mt-2 text-sm text-muted-foreground">Streamlined event publishing, attendance coordination, and verified ticketing.</p>
+                <p class="mt-2 text-sm text-muted-foreground">Event publishing, attendance coordination, and verified ticketing.</p>
             </div>
-            <div>
-                <h2 class="mb-3 text-sm font-semibold">Platform</h2>
-                <ul class="space-y-2 text-sm text-muted-foreground">
-                    <li><a href="{% url 'features' %}" class="hover:text-foreground transition-colors">Features</a></li>
-                    <li><a href="{% url 'security' %}" class="hover:text-foreground transition-colors">Security</a></li>
-                </ul>
-            </div>
-            <div>
-                <h2 class="mb-3 text-sm font-semibold">Company</h2>
-                <ul class="space-y-2 text-sm text-muted-foreground">
-                    <li><a href="{% url 'about' %}" class="hover:text-foreground transition-colors">About Us</a></li>
-                    <li><a href="{% url 'contact' %}" class="hover:text-foreground transition-colors">Contact</a></li>
-                </ul>
-            </div>
-            <div>
-                <h2 class="mb-3 text-sm font-semibold">Legal</h2>
-                <ul class="space-y-2 text-sm text-muted-foreground">
-                    <li><a href="{% url 'privacy' %}" class="hover:text-foreground transition-colors">Privacy Policy</a></li>
-                    <li><a href="{% url 'terms' %}" class="hover:text-foreground transition-colors">Terms of Service</a></li>
-                </ul>
-            </div>
+            <div><h2 class="mb-3 text-sm font-semibold">Platform</h2><ul class="space-y-2 text-sm text-muted-foreground"><li><a href="{% url 'features' %}" class="hover:text-foreground">Features</a></li><li><a href="{% url 'security' %}" class="hover:text-foreground">Security</a></li></ul></div>
+            <div><h2 class="mb-3 text-sm font-semibold">Company</h2><ul class="space-y-2 text-sm text-muted-foreground"><li><a href="{% url 'about' %}" class="hover:text-foreground">About Us</a></li><li><a href="{% url 'contact' %}" class="hover:text-foreground">Contact</a></li></ul></div>
+            <div><h2 class="mb-3 text-sm font-semibold">Legal</h2><ul class="space-y-2 text-sm text-muted-foreground"><li><a href="{% url 'privacy' %}" class="hover:text-foreground">Privacy Policy</a></li><li><a href="{% url 'terms' %}" class="hover:text-foreground">Terms of Service</a></li></ul></div>
         </div>
-        <div class="border-t border-border/60 py-6 text-center text-sm text-muted-foreground">
-            &copy; {% now "Y" %} {{ SITE_NAME }}. All rights reserved.
-        </div>
+        <div class="border-t border-border/60 py-6 text-center text-sm text-muted-foreground">&copy; {% now "Y" %} {{ SITE_NAME }}. All rights reserved.</div>
     </footer>
 </body>
 </html>

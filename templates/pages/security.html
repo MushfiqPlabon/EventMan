@@ -1,20 +1,12 @@
 {% extends "base.html" %}
-
 {% block title %}Security - {{ SITE_NAME }}{% endblock %}
-
 {% block content %}
-<div class="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-    <article class="card-surface p-8 space-y-6">
-        <header class="border-b border-border/60 pb-4">
-            <h1 class="text-3xl font-bold tracking-tight">Security Architecture</h1>
-            <p class="mt-2 text-sm text-muted-foreground">Technical safeguards protecting accounts, role boundaries, and payment records.</p>
-        </header>
-        <ul class="list-disc pl-5 space-y-3 text-sm leading-relaxed text-foreground/90">
-            <li><strong>Strict Role-Based Access Control:</strong> All administrative, organizer, and ownership routes enforce server-side authorization and fail closed with HTTP 403 for unauthorized callers.</li>
-            <li><strong>Atomic Payment Verification:</strong> Ticket transactions use unique UUID identifiers, row-level database locks, server-side gateway validation, exact amount/currency matching, and idempotency guards.</li>
-            <li><strong>Transport & Browser Hardening:</strong> Production deployments enforce HTTPS, HSTS, HttpOnly session and CSRF cookies, frame denial, and nonce-scoped Content Security Policy headers.</li>
-            <li><strong>Credential & Secret Isolation:</strong> All cryptographic keys, payment credentials, and storage tokens are supplied strictly via environment configuration outside source control.</li>
-        </ul>
-    </article>
-</div>
+<c-page title="Security Architecture" subtitle="Technical safeguards protecting accounts, role boundaries, and payment records.">
+    <ul class="list-disc pl-5 space-y-3">
+        <li><strong>Strict Role-Based Access Control:</strong> All administrative, organizer, and ownership routes enforce server-side authorization and fail closed with HTTP 403 for unauthorized callers.</li>
+        <li><strong>Atomic Payment Verification:</strong> Ticket transactions use unique UUID identifiers, row-level database locks, server-side gateway validation, exact amount/currency matching, and idempotency guards.</li>
+        <li><strong>Transport & Browser Hardening:</strong> Production deployments enforce HTTPS, HSTS, HttpOnly session and CSRF cookies, frame denial, and nonce-scoped Content Security Policy headers.</li>
+        <li><strong>Credential & Secret Isolation:</strong> All cryptographic keys, payment credentials, and storage tokens are supplied strictly via environment configuration outside source control.</li>
+    </ul>
+</c-page>
 {% endblock %}

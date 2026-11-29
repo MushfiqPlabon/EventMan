@@ -23,7 +23,7 @@ class CurrencyAmountColumn(tables.Column):  # type: ignore[misc]
 class BasePaymentTable(tables.Table):  # type: ignore[misc]
     """Shared columns for payment ledgers."""
 
-    event = tables.LinkColumn("events-detail", args=[tables.A("event.pk")])
+    event = tables.LinkColumn("events-detail", args=[tables.A("event__pk")])
     amount = CurrencyAmountColumn()
     status = tables.TemplateColumn(
         template_name="partials/_payment_status_badge.html", orderable=False

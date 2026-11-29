@@ -4,51 +4,40 @@
 
 {% block content %}
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-10">
-    <div class="card-surface p-6 sm:p-8 space-y-6">
+    <c-card class="p-6 sm:p-8 space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center gap-6">
             {% if profile.profile_picture %}
                 <img class="h-24 w-24 rounded-full object-cover border border-border" src="{{ profile.profile_picture.url }}" alt="{{ user.username }} profile picture">
             {% else %}
-                <div class="flex h-24 w-24 items-center justify-center rounded-full bg-primary text-2xl font-bold text-primary-foreground">
-                    {{ user.first_name.0|default:user.username.0|upper }}
-                </div>
+                <div class="flex h-24 w-24 items-center justify-center rounded-full bg-primary text-2xl font-bold text-primary-foreground">{{ user.first_name.0|default:user.username.0|upper }}</div>
             {% endif %}
-
             <div class="space-y-1">
-                <h1 class="text-2xl font-bold tracking-tight">
-                    {{ user.get_full_name|default:user.username }}
-                </h1>
+                <h1 class="text-2xl font-bold tracking-tight">{{ user.get_full_name|default:user.username }}</h1>
                 <p class="text-sm text-muted-foreground">@{{ user.username }}</p>
                 {% if user.email %}<p class="text-sm text-muted-foreground">{{ user.email }}</p>{% endif %}
                 {% if profile.phone_number %}<p class="text-sm text-muted-foreground">Phone: {{ profile.phone_number }}</p>{% endif %}
             </div>
         </div>
-
         {% if profile.bio %}
             <div class="border-t border-border/60 pt-4">
                 <h2 class="text-sm font-semibold mb-1">Bio</h2>
                 <p class="text-sm text-muted-foreground">{{ profile.bio }}</p>
             </div>
         {% endif %}
-
         <div class="flex flex-wrap gap-3 pt-2">
             <a href="{% url 'profile_update' %}" class="btn-primary">Edit Profile</a>
             <a href="{% url 'account_change_password' %}" class="btn-secondary">Change Password</a>
         </div>
-    </div>
+    </c-card>
 
     <section class="space-y-4">
         <h2 class="text-xl font-semibold">Registered Events</h2>
         {% if joined_events %}
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {% for event in joined_events %}
-                    {% include "partials/_event_card.html" %}
-                {% endfor %}
+                {% for event in joined_events %}{% include "partials/_event_card.html" %}{% endfor %}
             </div>
         {% else %}
-            <div class="card-surface p-8 text-center text-sm text-muted-foreground">
-                You have not registered for any events yet.
-            </div>
+            <c-card class="p-8 text-center text-sm text-muted-foreground">You have not registered for any events yet.</c-card>
         {% endif %}
     </section>
 </div>

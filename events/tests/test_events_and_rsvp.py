@@ -33,14 +33,14 @@ def test_draft_events_hidden_from_public_but_visible_to_owner(
         organizer=organizer_user,
         status=Event.Status.DRAFT,
     )
-    list_response = client.get(reverse("event_list"))
+    list_response = client.get(reverse("events-list"))
     assert "Secret Draft Event" not in list_response.content.decode()
 
     client.force_login(participant_user)
-    assert client.get(reverse("event_detail", kwargs={"pk": draft.pk})).status_code == 404
+    assert client.get(reverse("events-detail", kwargs={"pk": draft.pk})).status_code == 404
 
     client.force_login(organizer_user)
-    assert client.get(reverse("event_detail", kwargs={"pk": draft.pk})).status_code == 200
+    assert client.get(reverse("events-detail", kwargs={"pk": draft.pk})).status_code == 200
 
 
 @pytest.mark.django_db
@@ -63,7 +63,7 @@ def test_event_list_htmx_filtering_and_pagination(
         )
 
     resp_page1 = client.get(
-        reverse("event_list"),
+        reverse("events-list"),
         {"search": "Django", "category": str(cat.pk), "date_filter": "upcoming"},
         HTTP_HX_REQUEST="true",
     )
@@ -75,7 +75,7 @@ def test_event_list_htmx_filtering_and_pagination(
     assert "Page 1 of 2" in html1
 
     resp_page2 = client.get(
-        reverse("event_list"),
+        reverse("events-list"),
         {"search": "Django", "category": str(cat.pk), "date_filter": "upcoming", "page": "2"},
         HTTP_HX_REQUEST="true",
     )
@@ -106,6 +106,9 @@ def test_free_rsvp_toggle_sends_email_with_valid_link_and_hx_trigger(
     )
     assert add_resp.status_code == 200
     assert free_event.participants.filter(pk=participant_user.pk).exists()
+    add_html = add_resp.content.decode()
+    assert 'id="participant-count" hx-swap-oob="true">1</span>' in add_html
+    assert 'hx-swap-oob="beforeend:#toast-container"' in add_html
     triggers = json.loads(add_resp["HX-Trigger"])
     assert triggers["updateCount"] == 1
     assert len(mail.outbox) == 1
@@ -155,7 +158,7 @@ def test_event_detail_view_counter_and_cache_degradation(
         date=timezone.localdate() + timedelta(days=1),
         status=Event.Status.PUBLISHED,
     )
-    url = reverse("event_detail", kwargs={"pk": event.pk})
+    url = reverse("events-detail", kwargs={"pk": event.pk})
     r1 = client.get(url)
     r2 = client.get(url)
     assert r1.context["view_count"] == 1
@@ -177,8 +180,8 @@ def test_delete_views_emit_success_messages(
     event = baker.make(Event, name="TempEvent", organizer=organizer_user, category=category)
     client.force_login(organizer_user)
 
-    ev_resp = client.post(reverse("event_delete", kwargs={"pk": event.pk}), follow=True)
+    ev_resp = client.post(reverse("events-delete", kwargs={"pk": event.pk}), follow=True)
     assert "Event deleted successfully." in ev_resp.content.decode()
 
-    cat_resp = client.post(reverse("category_delete", kwargs={"pk": category.pk}), follow=True)
+    cat_resp = client.post(reverse("categories-delete", kwargs={"pk": category.pk}), follow=True)
     assert "Category deleted successfully." in cat_resp.content.decode()

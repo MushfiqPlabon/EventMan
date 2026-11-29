@@ -233,4 +233,4 @@ def test_checkout_blocks_free_events_and_existing_owners(
     paid_event.participants.add(participant_user)
     resp = client.get(reverse("event_checkout", kwargs={"pk": paid_event.pk}))
     assert resp.status_code == 302
-    assert resp.headers["Location"] == reverse("event_detail", kwargs={"pk": paid_event.pk})
+    assert resp.headers["Location"] == reverse("events-detail", kwargs={"pk": paid_event.pk})
