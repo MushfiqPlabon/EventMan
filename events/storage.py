@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from io import BytesIO
 from pathlib import PurePosixPath
 from typing import IO, Any
 from urllib.request import Request, urlopen
@@ -28,65 +27,54 @@ class CloudinaryMediaStorage(Storage):
 
     @staticmethod
     def _public_id(name: str) -> str:
-        """Normalize a storage name into a Cloudinary public_id without extension."""
-        clean = name.strip("/")
-        path = PurePosixPath(clean)
-        return str(path.with_suffix("")) if path.suffix else clean
+        path = PurePosixPath(name.strip("/"))
+        return str(path.with_suffix("")) if path.suffix else str(path)
 
     def _open(self, name: str, mode: str = "rb") -> File[bytes]:  # noqa: ARG002
         url = self.url(name)
         if not url.startswith(("https://", "http://")):
-            raise ValueError(f"Refusing to open non-HTTP Cloudinary URL: {url!r}")
-        req = Request(url, method="GET")  # noqa: S310
-        with urlopen(req, timeout=self._timeout_seconds) as response:  # noqa: S310
-            payload: bytes = response.read()
-        return ContentFile(BytesIO(payload).getvalue(), name=name)
+            raise ValueError(f"Refusing non-HTTP Cloudinary URL: {url!r}")
+        with urlopen(Request(url, method="GET"), timeout=self._timeout_seconds) as resp:  # noqa: S310
+            return ContentFile(resp.read(), name=name)
 
     def _save(self, name: str, content: IO[bytes]) -> str:
         public_id = self._public_id(name)
-        result: dict[str, Any] = cloudinary.uploader.upload(
+        res: dict[str, Any] = cloudinary.uploader.upload(
             content,
             public_id=public_id,
             resource_type="image",
             overwrite=False,
             unique_filename=True,
         )
-        uploaded_id = str(result.get("public_id", public_id))
-        fmt = str(result.get("format", "")).strip()
-        return f"{uploaded_id}.{fmt}" if fmt else uploaded_id
+        uid, fmt = str(res.get("public_id", public_id)), str(res.get("format", "")).strip()
+        return f"{uid}.{fmt}" if fmt else uid
 
     def delete(self, name: str) -> None:
-        if not name:
-            return
-        try:
-            cloudinary.uploader.destroy(self._public_id(name), resource_type="image")
-        except cloudinary.exceptions.Error as exc:
-            logger.warning("Cloudinary delete failed for %s: %s", name, exc)
+        if name:
+            try:
+                cloudinary.uploader.destroy(self._public_id(name), resource_type="image")
+            except cloudinary.exceptions.Error as exc:
+                logger.warning("Cloudinary delete failed for %s: %s", name, exc)
 
     def exists(self, name: str) -> bool:
         if not name:
             return False
         try:
             cloudinary.api.resource(self._public_id(name), resource_type="image")
-        except cloudinary.exceptions.NotFound:
-            return False
-        except cloudinary.exceptions.Error as exc:
-            logger.warning("Cloudinary exists check failed for %s: %s", name, exc)
+        except cloudinary.exceptions.Error:
             return False
         return True
 
     def size(self, name: str) -> int:
         try:
-            resource: dict[str, Any] = cloudinary.api.resource(
+            res: dict[str, Any] = cloudinary.api.resource(
                 self._public_id(name), resource_type="image"
             )
-            return int(resource.get("bytes", 0))
-        except cloudinary.exceptions.Error as exc:
-            logger.warning("Cloudinary size check failed for %s: %s", name, exc)
+            return int(res.get("bytes", 0))
+        except cloudinary.exceptions.Error:
             return 0
 
     def url(self, name: str | None) -> str:
         if not name:
             return ""
-        resolved_url, _ = cloudinary.utils.cloudinary_url(name, secure=True)
-        return str(resolved_url)
+        return str(cloudinary.utils.cloudinary_url(name, secure=True)[0])

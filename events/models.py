@@ -46,23 +46,18 @@ class EventQuerySet(models.QuerySet["Event"]):
     """Composable query operations for Event records."""
 
     def published(self) -> EventQuerySet:
-        """Return only published events."""
         return self.filter(status=Event.Status.PUBLISHED)
 
     def upcoming(self) -> EventQuerySet:
-        """Return published events happening today or in the future."""
         return self.published().filter(date__gte=timezone.localdate())
 
     def past(self) -> EventQuerySet:
-        """Return events whose date has passed."""
         return self.filter(date__lt=timezone.localdate())
 
     def today(self) -> EventQuerySet:
-        """Return published events scheduled for today."""
         return self.published().filter(date=timezone.localdate())
 
     def with_revenue(self) -> EventQuerySet:
-        """Annotate each event with its computed gross revenue."""
         return self.annotate(
             revenue=ExpressionWrapper(
                 F("ticket_price") * F("tickets_sold"),
@@ -71,36 +66,22 @@ class EventQuerySet(models.QuerySet["Event"]):
         )
 
     def filtered(
-        self,
-        *,
-        search: str = "",
-        category_id: str = "",
-        date_filter: str = "",
+        self, *, search: str = "", category_id: str = "", date_filter: str = ""
     ) -> EventQuerySet:
-        """Apply customer search, category, and date window filters safely."""
         qs = self
-        clean_search = search.strip()
-        if clean_search:
+        if clean := search.strip():
             qs = qs.filter(
-                Q(name__icontains=clean_search)
-                | Q(description__icontains=clean_search)
-                | Q(location__icontains=clean_search)
-                | Q(category__name__icontains=clean_search)
+                Q(name__icontains=clean)
+                | Q(description__icontains=clean)
+                | Q(location__icontains=clean)
+                | Q(category__name__icontains=clean)
             )
-
         if category_id.isdigit():
             qs = qs.filter(category_id=int(category_id))
-
-        if date_filter == "upcoming":
-            return qs.upcoming()
-        if date_filter == "past":
-            return qs.past()
-        if date_filter == "today":
-            return qs.today()
-        return qs
+        date_scopes = {"upcoming": qs.upcoming, "past": qs.past, "today": qs.today}
+        return date_scopes[date_filter]() if date_filter in date_scopes else qs
 
     def aggregate_stats(self) -> dict[str, int | Decimal]:
-        """Compute aggregate event count, tickets sold, and revenue in one SQL query."""
         result = self.aggregate(
             total_events=Count("id"),
             total_tickets_sold=Coalesce(Sum("tickets_sold"), 0),
@@ -132,17 +113,10 @@ class Event(TimestampedModel):
     date = models.DateField()
     time = models.TimeField()
     location = models.CharField(max_length=255)
-    category = models.ForeignKey(
-        Category,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-    )
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True)
     image = models.ImageField(upload_to="event_images/", blank=True, null=True)
     participants = models.ManyToManyField(
-        settings.AUTH_USER_MODEL,
-        related_name="events_joined",
-        blank=True,
+        settings.AUTH_USER_MODEL, related_name="events_joined", blank=True
     )
     organizer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -158,11 +132,7 @@ class Event(TimestampedModel):
         validators=[MinValueValidator(Decimal("0.00"))],
     )
     tickets_sold = models.PositiveIntegerField(default=0)
-    status = models.CharField(
-        max_length=20,
-        choices=Status.choices,
-        default=Status.PUBLISHED,
-    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PUBLISHED)
 
     objects = EventQuerySet.as_manager()
 
@@ -179,22 +149,18 @@ class Event(TimestampedModel):
 
     @property
     def is_free(self) -> bool:
-        """Return True when the event requires no ticket purchase."""
         return self.ticket_price <= Decimal("0.00")
 
     @property
     def is_upcoming(self) -> bool:
-        """Return True when the event is published and scheduled today or later."""
         return self.status == self.Status.PUBLISHED and self.date >= timezone.localdate()
 
     @property
     def is_past(self) -> bool:
-        """Return True when the event date is strictly before today."""
         return self.date < timezone.localdate()
 
     @property
     def is_today(self) -> bool:
-        """Return True when the event is published and scheduled for today."""
         return self.status == self.Status.PUBLISHED and self.date == timezone.localdate()
 
 
@@ -207,28 +173,16 @@ class Payment(TimestampedModel):
         FAILED = "failed", "Failed"
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="payments",
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="payments"
     )
-    event = models.ForeignKey(
-        Event,
-        on_delete=models.CASCADE,
-        related_name="payments",
-    )
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="payments")
     amount = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        validators=[MinValueValidator(Decimal("0.01"))],
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
     )
     currency = models.CharField(max_length=10, default="BDT")
     transaction_id = models.CharField(max_length=100, unique=True)
     gateway_val_id = models.CharField(max_length=100, blank=True, default="")
-    status = models.CharField(
-        max_length=20,
-        choices=Status.choices,
-        default=Status.PENDING,
-    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
 
     class Meta:
         ordering = ["-created"]
@@ -245,15 +199,9 @@ class Profile(TimestampedModel):
     """Extended user profile details."""
 
     user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="profile",
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile"
     )
-    profile_picture = models.ImageField(
-        upload_to="profile_pictures/",
-        blank=True,
-        null=True,
-    )
+    profile_picture = models.ImageField(upload_to="profile_pictures/", blank=True, null=True)
     phone_number = models.CharField(max_length=20, blank=True, default="")
     bio = models.TextField(blank=True, default="")
 

@@ -1,4 +1,4 @@
-"""Validated, minimal Django forms for EventMan."""
+"""Validated Django forms for EventMan."""
 
 from __future__ import annotations
 
@@ -15,16 +15,8 @@ from events.permissions import RoleService, UserRole
 if TYPE_CHECKING:
     from django.contrib.auth.models import User
 
-    _EventFormBase = forms.ModelForm[Event]
-    _CategoryFormBase = forms.ModelForm[Category]
-    _ProfileFormBase = forms.ModelForm[Profile]
-else:
-    _EventFormBase = forms.ModelForm
-    _CategoryFormBase = forms.ModelForm
-    _ProfileFormBase = forms.ModelForm
 
-
-class EventForm(_EventFormBase):
+class EventForm(forms.ModelForm[Event]):
     """Form for creating and updating events."""
 
     class Meta:
@@ -60,42 +52,26 @@ class EventForm(_EventFormBase):
         return event
 
 
-class CategoryForm(_CategoryFormBase):
+class CategoryForm(forms.ModelForm[Category]):
     """Form for creating and updating event categories."""
 
     class Meta:
         model = Category
         fields = ["name", "description"]
-        widgets = {
-            "description": forms.Textarea(attrs={"rows": 3}),
-        }
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
 
 
-class ProfileForm(_ProfileFormBase):
+class ProfileForm(forms.ModelForm[Profile]):
     """Form for editing user identity and profile details."""
 
-    first_name = forms.CharField(
-        max_length=150,
-        required=False,
-        widget=forms.TextInput(attrs={"autocomplete": "given-name"}),
-    )
-    last_name = forms.CharField(
-        max_length=150,
-        required=False,
-        widget=forms.TextInput(attrs={"autocomplete": "family-name"}),
-    )
-    email = forms.EmailField(
-        required=True,
-        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
-    )
+    first_name = forms.CharField(max_length=150, required=False)
+    last_name = forms.CharField(max_length=150, required=False)
+    email = forms.EmailField(required=True)
 
     class Meta:
         model = Profile
         fields = ["profile_picture", "phone_number", "bio"]
-        widgets = {
-            "phone_number": forms.TextInput(attrs={"autocomplete": "tel"}),
-            "bio": forms.Textarea(attrs={"rows": 4}),
-        }
+        widgets = {"bio": forms.Textarea(attrs={"rows": 4})}
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -109,11 +85,9 @@ class ProfileForm(_ProfileFormBase):
         user = profile.user
         old_email = user.email.strip().lower()
         new_email = str(self.cleaned_data["email"]).strip()
-
         user.first_name = str(self.cleaned_data["first_name"]).strip()
         user.last_name = str(self.cleaned_data["last_name"]).strip()
         user.email = new_email
-
         if commit:
             user.save(update_fields=["first_name", "last_name", "email"])
             if new_email.lower() != old_email:
@@ -151,6 +125,5 @@ class RoleSignupForm(SignupForm):  # type: ignore[misc]
 
     def save(self, request: HttpRequest) -> User:
         user = cast("User", super().save(request))
-        selected_role = UserRole(self.cleaned_data["role"])
-        RoleService.assign_role(user, selected_role)
+        RoleService.assign_role(user, UserRole(self.cleaned_data["role"]))
         return user

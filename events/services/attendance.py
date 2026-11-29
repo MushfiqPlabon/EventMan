@@ -32,25 +32,15 @@ class AttendanceService:
         self._notifier = notifier or NotificationService()
 
     def toggle_free_rsvp(self, user: User, event: Event) -> RSVPResult:
-        """Toggle attendance for a free published event."""
         if event.status != Event.Status.PUBLISHED:
             raise PaidEventRSVPNotAllowedError("RSVPs are only open for published events.")
         if not event.is_free:
             raise PaidEventRSVPNotAllowedError("Paid events require ticket checkout.")
 
-        already_attending = event.participants.filter(pk=user.pk).exists()
-        if already_attending:
+        if event.participants.filter(pk=user.pk).exists():
             event.participants.remove(user)
-            attending = False
-            message = "RSVP cancelled."
-        else:
-            event.participants.add(user)
-            attending = True
-            message = "RSVP confirmed. See you at the event."
-            self._notifier.send_attendance_confirmation(user, event, is_paid=False)
+            return RSVPResult(False, event.participants.count(), "RSVP cancelled.")
 
-        return RSVPResult(
-            attending=attending,
-            participant_count=event.participants.count(),
-            message=message,
-        )
+        event.participants.add(user)
+        self._notifier.send_attendance_confirmation(user, event, is_paid=False)
+        return RSVPResult(True, event.participants.count(), "RSVP confirmed. See you at the event.")

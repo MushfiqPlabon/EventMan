@@ -7,7 +7,7 @@ from smtplib import SMTPException
 from typing import TYPE_CHECKING
 
 from django.conf import settings
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMessage, send_mail
 from django.template.loader import render_to_string
 from django.urls import reverse
 
@@ -28,22 +28,12 @@ class NotificationService:
 
     @staticmethod
     def build_event_url(event: Event) -> str:
-        """Build an absolute event URL using env-configured SITE_BASE_URL."""
-        return f"{settings.SITE_BASE_URL}{reverse('event_detail', kwargs={'pk': event.pk})}"
+        return f"{settings.SITE_BASE_URL}{reverse('events-detail', kwargs={'pk': event.pk})}"
 
-    def send_attendance_confirmation(
-        self,
-        user: User,
-        event: Event,
-        *,
-        is_paid: bool,
-    ) -> bool:
-        """Send HTML and plain-text attendance confirmation to the participant."""
+    def send_attendance_confirmation(self, user: User, event: Event, *, is_paid: bool) -> bool:
         recipient = (user.email or "").strip()
         if not recipient:
-            logger.info("Skipping attendance email for user %s without email address", user.pk)
             return False
-
         context = {
             "user": user,
             "event": event,
@@ -52,38 +42,24 @@ class NotificationService:
             "site_name": settings.SITE_NAME,
         }
         kind = "Ticket Confirmation" if is_paid else "RSVP Confirmation"
-        subject = f"{kind} for {event.name}"
-        text_body = render_to_string("emails/attendance_confirmation.txt", context)
-        html_body = render_to_string("emails/attendance_confirmation.html", context)
-
-        message = EmailMultiAlternatives(
-            subject=subject,
-            body=text_body,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=[recipient],
-        )
-        message.attach_alternative(html_body, "text/html")
-
         try:
-            message.send(fail_silently=False)
+            send_mail(
+                subject=f"{kind} for {event.name}",
+                message=render_to_string("emails/attendance_confirmation.txt", context),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[recipient],
+                html_message=render_to_string("emails/attendance_confirmation.html", context),
+                fail_silently=False,
+            )
         except (OSError, SMTPException) as exc:
             logger.error("Failed sending confirmation email to %s: %s", recipient, exc)
             return False
         return True
 
-    def send_contact_inquiry(
-        self,
-        *,
-        name: str,
-        email: str,
-        subject: str,
-        message: str,
-    ) -> None:
-        """Forward a contact form inquiry to the configured site contact address."""
-        body = f"From: {name} <{email}>\n\n{message}"
-        outbound = EmailMultiAlternatives(
+    def send_contact_inquiry(self, *, name: str, email: str, subject: str, message: str) -> None:
+        outbound = EmailMessage(
             subject=f"[{settings.SITE_NAME}] {subject}",
-            body=body,
+            body=f"From: {name} <{email}>\n\n{message}",
             from_email=settings.DEFAULT_FROM_EMAIL,
             to=[settings.CONTACT_EMAIL],
             reply_to=[email],

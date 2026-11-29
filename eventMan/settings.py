@@ -10,12 +10,9 @@ from django.utils.csp import CSP
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-env = environ.Env(
-    DEBUG=(bool, False),
-)
-env_file = BASE_DIR / ".env"
-if env_file.is_file():
-    environ.Env.read_env(env_file)
+env = environ.Env(DEBUG=(bool, False))
+if (BASE_DIR / ".env").is_file():
+    environ.Env.read_env(BASE_DIR / ".env")
 
 SECRET_KEY: str = env.str("SECRET_KEY")
 DEBUG: bool = env.bool("DEBUG")
@@ -36,6 +33,9 @@ INSTALLED_APPS: list[str] = [
     "allauth",
     "allauth.account",
     "django_htmx",
+    "neapolitan",
+    "django_tables2",
+    "django_cotton",
     "events",
 ]
 if DEBUG:
@@ -43,26 +43,22 @@ if DEBUG:
 
 MIDDLEWARE: list[str] = [
     "django.middleware.security.SecurityMiddleware",
+    *(["whitenoise.middleware.WhiteNoiseMiddleware"] if not DEBUG else []),
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
+    "django_htmx.middleware.HtmxMiddleware",
+    *(["debug_toolbar.middleware.DebugToolbarMiddleware"] if DEBUG else []),
 ]
-if not DEBUG:
-    MIDDLEWARE.append("whitenoise.middleware.WhiteNoiseMiddleware")
-MIDDLEWARE.extend(
-    [
-        "django.contrib.sessions.middleware.SessionMiddleware",
-        "django.middleware.common.CommonMiddleware",
-        "django.middleware.csrf.CsrfViewMiddleware",
-        "django.contrib.auth.middleware.AuthenticationMiddleware",
-        "allauth.account.middleware.AccountMiddleware",
-        "django.contrib.messages.middleware.MessageMiddleware",
-        "django.middleware.clickjacking.XFrameOptionsMiddleware",
-        "django.middleware.csp.ContentSecurityPolicyMiddleware",
-        "django_htmx.middleware.HtmxMiddleware",
-    ]
-)
-if DEBUG:
-    MIDDLEWARE.append("debug_toolbar.middleware.DebugToolbarMiddleware")
 
 ROOT_URLCONF = "eventMan.urls"
+WSGI_APPLICATION = "eventMan.wsgi.application"
+ASGI_APPLICATION = "eventMan.asgi.application"
 
 TEMPLATES: list[dict[str, Any]] = [
     {
@@ -82,9 +78,6 @@ TEMPLATES: list[dict[str, Any]] = [
     },
 ]
 
-WSGI_APPLICATION = "eventMan.wsgi.application"
-ASGI_APPLICATION = "eventMan.asgi.application"
-
 DATABASES: dict[str, dict[str, Any]] = {
     "default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
 }
@@ -98,10 +91,13 @@ CACHES: dict[str, dict[str, Any]] = {
 }
 
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
-    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
-    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {"NAME": f"django.contrib.auth.password_validation.{name}"}
+    for name in (
+        "UserAttributeSimilarityValidator",
+        "MinimumLengthValidator",
+        "CommonPasswordValidator",
+        "NumericPasswordValidator",
+    )
 ]
 
 LANGUAGE_CODE: str = env.str("LANGUAGE_CODE", default="en-us")
@@ -112,7 +108,6 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
-
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -134,7 +129,6 @@ STORAGES: dict[str, dict[str, str]] = {
     },
 }
 WHITENOISE_MAX_AGE = 0 if DEBUG else 31536000
-
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 SITE_ID = 1
 
@@ -142,7 +136,6 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
-
 LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/dashboard/"
 LOGOUT_REDIRECT_URL = "/"
@@ -151,18 +144,15 @@ ACCOUNT_LOGIN_METHODS = {"username", "email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "username*", "password1*", "password2*"]
 ACCOUNT_FORMS = {"signup": "events.forms.RoleSignupForm"}
 
-EMAIL_CONFIG = env.email("EMAIL_URL", default="consolemail://")
-vars().update(EMAIL_CONFIG)
+vars().update(env.email("EMAIL_URL", default="consolemail://"))
 DEFAULT_FROM_EMAIL: str = env.str("DEFAULT_FROM_EMAIL", default="noreply@eventman.local")
 CONTACT_EMAIL: str = env.str("CONTACT_EMAIL", default="admin@eventman.local")
 
 CURRENCY_CODE: str = env.str("CURRENCY_CODE", default="BDT")
 CURRENCY_SYMBOL: str = env.str("CURRENCY_SYMBOL", default="BDT ")
-
 CACHE_TTL_STATS: int = env.int("CACHE_TTL_STATS", default=60)
 CACHE_TTL_EVENT_VIEWS: int = env.int("CACHE_TTL_EVENT_VIEWS", default=86400)
 HTMX_POLL_INTERVAL_SECONDS: int = env.int("HTMX_POLL_INTERVAL_SECONDS", default=30)
-
 EVENTS_PER_PAGE: int = env.int("EVENTS_PER_PAGE", default=12)
 PAYMENTS_PER_PAGE: int = env.int("PAYMENTS_PER_PAGE", default=20)
 PARTICIPANTS_PER_PAGE: int = env.int("PARTICIPANTS_PER_PAGE", default=25)
@@ -180,6 +170,18 @@ SSLCOMMERZ_DEFAULT_PHONE: str = env.str("SSLCOMMERZ_DEFAULT_PHONE", default="017
 DEMO_ADMIN_PASSWORD: str = env.str("DEMO_ADMIN_PASSWORD", default="")
 DEMO_ORGANIZER_PASSWORD: str = env.str("DEMO_ORGANIZER_PASSWORD", default="")
 DEMO_PARTICIPANT_PASSWORD: str = env.str("DEMO_PARTICIPANT_PASSWORD", default="")
+
+DJANGO_TABLES2_TEMPLATE = "partials/_table.html"
+DJANGO_TABLES2_TABLE_ATTRS: dict[str, Any] = {
+    "class": "min-w-full divide-y divide-border/60 text-sm",
+    "thead": {
+        "class": "bg-muted/50 text-left text-xs font-semibold uppercase "
+        "tracking-wider text-muted-foreground",
+    },
+    "th": {"class": "px-5 py-3"},
+    "td": {"class": "px-5 py-3"},
+    "tbody": {"class": "divide-y divide-border/40"},
+}
 
 if DEBUG:
     INTERNAL_IPS = env.list("INTERNAL_IPS", default=["127.0.0.1"])
@@ -214,22 +216,9 @@ if not DEBUG:
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {
-        "verbose": {
-            "format": "{levelname} {asctime} {name} {message}",
-            "style": "{",
-        },
-    },
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": "verbose",
-        },
-    },
-    "root": {
-        "handlers": ["console"],
-        "level": "INFO",
-    },
+    "formatters": {"verbose": {"format": "{levelname} {asctime} {name} {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "verbose"}},
+    "root": {"handlers": ["console"], "level": "INFO"},
     "loggers": {
         "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "events": {"handlers": ["console"], "level": "INFO", "propagate": False},

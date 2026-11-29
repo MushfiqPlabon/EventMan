@@ -29,8 +29,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class CheckoutSessionResult:
-    """Outcome of initiating an external payment session."""
-
     success: bool
     gateway_url: str | None = None
     payment: Payment | None = None
@@ -39,8 +37,6 @@ class CheckoutSessionResult:
 
 @dataclass(frozen=True)
 class PaymentValidationResult:
-    """Outcome of validating a payment callback or IPN webhook."""
-
     success: bool
     payment: Payment | None = None
     event: Event | None = None
@@ -62,13 +58,11 @@ class PaymentService:
     def _get_gateway(self) -> SSLCommerzService:
         if self._gateway is not None:
             return self._gateway
-        store_id = settings.SSLCOMMERZ_STORE_ID
-        store_pass = settings.SSLCOMMERZ_STORE_PASS
-        if not store_id or not store_pass:
+        if not settings.SSLCOMMERZ_STORE_ID or not settings.SSLCOMMERZ_STORE_PASS:
             raise ValueError("Payment gateway credentials are not configured.")
         self._gateway = SSLCommerzService.create(
-            store_id=store_id,
-            store_pass=store_pass,
+            store_id=settings.SSLCOMMERZ_STORE_ID,
+            store_pass=settings.SSLCOMMERZ_STORE_PASS,
             is_sandbox=settings.SSLCOMMERZ_IS_SANDBOX,
             timeout=settings.SSLCOMMERZ_TIMEOUT_SECONDS,
         )
@@ -78,9 +72,8 @@ class PaymentService:
     def _build_customer(user: User) -> CustomerInfo:
         profile = getattr(user, "profile", None)
         phone = str(getattr(profile, "phone_number", "") or "").strip()
-        full_name = user.get_full_name().strip()
         return CustomerInfo(
-            name=full_name or user.get_username(),
+            name=user.get_full_name().strip() or user.get_username(),
             email=user.email or settings.DEFAULT_FROM_EMAIL,
             address1=settings.SSLCOMMERZ_DEFAULT_ADDRESS,
             city=settings.SSLCOMMERZ_DEFAULT_CITY,
@@ -90,22 +83,12 @@ class PaymentService:
         )
 
     def initiate_checkout(
-        self,
-        request: HttpRequest,
-        user: User,
-        event: Event,
+        self, request: HttpRequest, user: User, event: Event
     ) -> CheckoutSessionResult:
-        """Create a pending Payment row and initiate an SSLCommerz session."""
         if event.status != Event.Status.PUBLISHED or event.is_free:
-            return CheckoutSessionResult(
-                success=False,
-                error="Tickets cannot be purchased for this event.",
-            )
+            return CheckoutSessionResult(False, error="Tickets cannot be purchased for this event.")
         if event.participants.filter(pk=user.pk).exists():
-            return CheckoutSessionResult(
-                success=False,
-                error="You already own a ticket for this event.",
-            )
+            return CheckoutSessionResult(False, error="You already own a ticket for this event.")
 
         payment = Payment.objects.create(
             user=user,
@@ -115,70 +98,54 @@ class PaymentService:
             transaction_id=f"txn_{uuid.uuid4().hex}",
             status=Payment.Status.PENDING,
         )
-
         try:
             gateway = self._get_gateway()
-            payload = PaymentRequest(
-                store_id=settings.SSLCOMMERZ_STORE_ID,
-                store_pass=settings.SSLCOMMERZ_STORE_PASS,
-                total_amount=event.ticket_price,
-                currency=settings.CURRENCY_CODE,
-                tran_id=payment.transaction_id,
-                success_url=request.build_absolute_uri(reverse("payment_success")),
-                fail_url=request.build_absolute_uri(reverse("payment_fail")),
-                cancel_url=request.build_absolute_uri(reverse("payment_fail")),
-                ipn_url=request.build_absolute_uri(reverse("payment_ipn")),
-                product_name=event.name[:250],
-                product_category=event.category.name if event.category else "Event",
-                product_profile="general",
-                customer=self._build_customer(user),
+            resp = gateway.initiate_payment(
+                PaymentRequest(
+                    store_id=settings.SSLCOMMERZ_STORE_ID,
+                    store_pass=settings.SSLCOMMERZ_STORE_PASS,
+                    total_amount=event.ticket_price,
+                    currency=settings.CURRENCY_CODE,
+                    tran_id=payment.transaction_id,
+                    success_url=request.build_absolute_uri(reverse("payment_success")),
+                    fail_url=request.build_absolute_uri(reverse("payment_fail")),
+                    cancel_url=request.build_absolute_uri(reverse("payment_fail")),
+                    ipn_url=request.build_absolute_uri(reverse("payment_ipn")),
+                    product_name=event.name[:250],
+                    product_category=event.category.name if event.category else "Event",
+                    product_profile="general",
+                    customer=self._build_customer(user),
+                )
             )
-            response = gateway.initiate_payment(payload)
         except (SSLCommerzError, ValueError) as exc:
-            logger.error("Payment session creation failed for %s: %s", payment.transaction_id, exc)
-            payment.status = Payment.Status.FAILED
-            payment.save(update_fields=["status", "modified"])
+            logger.error("Payment session failed for %s: %s", payment.transaction_id, exc)
+            Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.FAILED)
             return CheckoutSessionResult(
-                success=False,
-                payment=payment,
-                error="Unable to start payment session. Please try again later.",
+                False, payment=payment, error="Unable to start payment session. Please try again."
             )
 
-        if not response.is_success or not response.gateway_url:
-            payment.status = Payment.Status.FAILED
-            payment.save(update_fields=["status", "modified"])
+        if not resp.is_success or not resp.gateway_url:
+            Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.FAILED)
             return CheckoutSessionResult(
-                success=False,
-                payment=payment,
-                error="Payment gateway did not return a checkout URL.",
+                False, payment=payment, error="Payment gateway did not return a checkout URL."
             )
-
-        return CheckoutSessionResult(
-            success=True,
-            gateway_url=response.gateway_url,
-            payment=payment,
-        )
+        return CheckoutSessionResult(True, gateway_url=resp.gateway_url, payment=payment)
 
     @staticmethod
     def _matches_payment(payment: Payment, data: Mapping[str, Any]) -> bool:
-        """Verify gateway amount, currency, and transaction ID against DB record."""
-        if str(data.get("tran_id", "")) != payment.transaction_id:
-            return False
-        if str(data.get("currency", "")) != payment.currency:
+        if (
+            str(data.get("tran_id", "")) != payment.transaction_id
+            or str(data.get("currency", "")) != payment.currency
+        ):
             return False
         try:
-            paid_amount = Decimal(str(data.get("amount", "")))
+            return Decimal(str(data.get("amount", ""))) == payment.amount
         except InvalidOperation:
             return False
-        return paid_amount == payment.amount
 
     def _verify_with_gateway(
-        self,
-        gateway: SSLCommerzService,
-        payload: Mapping[str, str],
-        val_id: str,
+        self, gateway: SSLCommerzService, payload: Mapping[str, str], val_id: str
     ) -> dict[str, Any] | None:
-        """Verify IPN signature if provided and validate transaction server-side."""
         try:
             if "verify_sign" in payload and "verify_key" in payload:
                 gateway.verify_ipn(dict(payload))
@@ -186,21 +153,18 @@ class PaymentService:
         except SSLCommerzError as exc:
             logger.warning("Gateway validation error for val_id=%s: %s", val_id, exc)
             return None
-        if not validation.is_validated:
-            return None
-        return dict(validation.data)
+        return dict(validation.data) if validation.is_validated else None
 
     def validate_callback(self, payload: Mapping[str, str]) -> PaymentValidationResult:
-        """Atomically and idempotently validate a payment callback or IPN."""
         tran_id = str(payload.get("tran_id", "")).strip()
         val_id = str(payload.get("val_id", "")).strip()
         if not tran_id or not val_id:
-            return PaymentValidationResult(success=False, error="Missing transaction details.")
+            return PaymentValidationResult(False, error="Missing transaction details.")
 
         try:
             gateway = self._get_gateway()
         except ValueError:
-            return PaymentValidationResult(success=False, error="Payment gateway unavailable.")
+            return PaymentValidationResult(False, error="Payment gateway unavailable.")
 
         with transaction.atomic():
             try:
@@ -210,25 +174,20 @@ class PaymentService:
                     .get(transaction_id=tran_id)
                 )
             except Payment.DoesNotExist:
-                return PaymentValidationResult(success=False, error="Payment record not found.")
+                return PaymentValidationResult(False, error="Payment record not found.")
 
             if payment.status == Payment.Status.VALID:
                 return PaymentValidationResult(
-                    success=True,
-                    payment=payment,
-                    event=payment.event,
-                    already_processed=True,
+                    True, payment=payment, event=payment.event, already_processed=True
                 )
 
-            validated_data = self._verify_with_gateway(gateway, payload, val_id)
-            if validated_data is None or not self._matches_payment(payment, validated_data):
+            data = self._verify_with_gateway(gateway, payload, val_id)
+            if data is None or not self._matches_payment(payment, data):
                 if payment.status == Payment.Status.PENDING:
                     payment.status = Payment.Status.FAILED
                     payment.save(update_fields=["status", "modified"])
                 return PaymentValidationResult(
-                    success=False,
-                    payment=payment,
-                    error="Payment verification failed.",
+                    False, payment=payment, error="Payment verification failed."
                 )
 
             event = Event.objects.select_for_update().get(pk=payment.event_id)
@@ -240,17 +199,14 @@ class PaymentService:
 
         self._notifier.send_attendance_confirmation(payment.user, event, is_paid=True)
         event.refresh_from_db()
-        return PaymentValidationResult(success=True, payment=payment, event=event)
+        return PaymentValidationResult(True, payment=payment, event=event)
 
     def mark_failed(self, payload: Mapping[str, str]) -> bool:
-        """Mark a PENDING payment as FAILED; never overwrite VALID payments."""
         tran_id = str(payload.get("tran_id", "")).strip()
         if not tran_id:
             return False
-
         with transaction.atomic():
             updated = Payment.objects.filter(
-                transaction_id=tran_id,
-                status=Payment.Status.PENDING,
+                transaction_id=tran_id, status=Payment.Status.PENDING
             ).update(status=Payment.Status.FAILED)
-        return updated > 0
+            return updated > 0
