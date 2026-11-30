@@ -1,5 +1,6 @@
 """Django admin registrations for EventMan."""
 
+from django.conf import settings
 from django.contrib import admin
 
 from .models import Category, Event, Payment, Profile
@@ -7,8 +8,9 @@ from .models import Category, Event, Payment, Profile
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin[Category]):
-    list_display = ("name", "created", "modified")
-    search_fields = ("name", "description")
+    list_display = ("name", "owner", "created", "modified")
+    list_filter = ("owner",)
+    search_fields = ("name", "description", "owner__username")
     readonly_fields = ("created", "modified")
 
 
@@ -45,6 +47,6 @@ class ProfileAdmin(admin.ModelAdmin[Profile]):
     readonly_fields = ("created", "modified")
 
 
-admin.site.site_header = "EventMan Administration"
-admin.site.site_title = "EventMan Admin"
-admin.site.index_title = "EventMan Control Panel"
+admin.site.site_header = f"{settings.SITE_NAME} Administration"
+admin.site.site_title = f"{settings.SITE_NAME} Admin"
+admin.site.index_title = f"{settings.SITE_NAME} Control Panel"

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.models import AbstractBaseUser, AbstractUser, AnonymousUser, Group
@@ -12,6 +12,8 @@ from django.http import HttpRequest, HttpResponseRedirect
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import User
+
+_ORGANIZER_CACHE_ATTR = "_cached_is_organizer"
 
 
 class UserRole(StrEnum):
@@ -22,7 +24,7 @@ class UserRole(StrEnum):
 
 
 class RoleService:
-    """Centralized role assignment and authorization predicates."""
+    """Centralized role assignment, request-memoized predicates, and ownership checks."""
 
     @staticmethod
     def assign_role(user: User, role: UserRole) -> None:
@@ -31,6 +33,7 @@ class RoleService:
         if other_names:
             user.groups.remove(*Group.objects.filter(name__in=other_names))
         user.groups.add(target_group)
+        setattr(user, _ORGANIZER_CACHE_ATTR, role == UserRole.ORGANIZER)
 
     @staticmethod
     def is_admin(user: AbstractBaseUser | AnonymousUser) -> bool:
@@ -42,15 +45,39 @@ class RoleService:
             return False
         if user.is_superuser:
             return True
-        return bool(user.groups.filter(name=UserRole.ORGANIZER.value).exists())
+        cached = getattr(user, _ORGANIZER_CACHE_ATTR, None)
+        if cached is not None:
+            return bool(cached)
+        result = bool(user.groups.filter(name=UserRole.ORGANIZER.value).exists())
+        setattr(user, _ORGANIZER_CACHE_ATTR, result)
+        return result
+
+    @staticmethod
+    def can_manage_object(
+        user: AbstractBaseUser | AnonymousUser, owner_id: int | None
+    ) -> bool:
+        if RoleService.is_admin(user):
+            return True
+        return (
+            isinstance(user, AbstractUser)
+            and user.is_authenticated
+            and owner_id is not None
+            and owner_id == user.pk
+        )
+
+    @staticmethod
+    def require_user(user: AbstractBaseUser | AnonymousUser) -> User:
+        if not isinstance(user, AbstractUser) or not user.is_authenticated:
+            raise PermissionDenied
+        return cast("User", user)
 
     @staticmethod
     def dashboard_url_name(user: AbstractBaseUser | AnonymousUser) -> str:
         if RoleService.is_admin(user):
-            return "admin_dashboard"
+            return "admin-dashboard"
         if RoleService.is_organizer(user):
-            return "organizer_dashboard"
-        return "participant_dashboard"
+            return "organizer-dashboard"
+        return "participant-dashboard"
 
 
 class StrictAccessMixin(LoginRequiredMixin, UserPassesTestMixin):
