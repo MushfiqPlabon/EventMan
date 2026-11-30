@@ -1,0 +1,36 @@
+# Local environments and secrets
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Node / Bun build tooling and uncompiled frontend sources
+node_modules/
+.npm/
+static/src/
+
+# Tests, caches, and coverage artifacts
+events/tests/
+conftest.py
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+
+# Local databases, git, editor, and scratch artifacts
+db.sqlite3
+*.sqlite3
+.git/
+.gitignore
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.backup
+cookies.txt
+GEMINI.md
+QWEN.md

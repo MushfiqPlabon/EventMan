@@ -18,8 +18,27 @@ if (BASE_DIR / ".env").is_file():
 SECRET_KEY: str = env.str("SECRET_KEY")
 DEBUG: bool = env.bool("DEBUG")
 
+IS_VERCEL: bool = env.bool("VERCEL", default=False)
+
+
+def _register_vercel_hosts(allowed_hosts: list[str], csrf_origins: list[str]) -> None:
+    """Register Vercel deployment and production domains without wildcards."""
+    for var_name in ("VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+        raw = env.str(var_name, default="").strip().rstrip("/")
+        host = raw.removeprefix("https://").removeprefix("http://").split("/")[0]
+        if not host:
+            continue
+        if host not in allowed_hosts:
+            allowed_hosts.append(host)
+        origin = f"https://{host}"
+        if origin not in csrf_origins:
+            csrf_origins.append(origin)
+
+
 ALLOWED_HOSTS: list[str] = env.list("ALLOWED_HOSTS", default=["127.0.0.1", "localhost"])
 CSRF_TRUSTED_ORIGINS: list[str] = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+if IS_VERCEL:
+    _register_vercel_hosts(ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS)
 SITE_BASE_URL: str = env.str("SITE_BASE_URL", default="http://127.0.0.1:8000").rstrip("/")
 SITE_NAME: str = env.str("SITE_NAME", default="EventMan")
 LEGAL_EFFECTIVE_DATE: str = env.str("LEGAL_EFFECTIVE_DATE", default="2026-12-01")
@@ -87,7 +106,9 @@ DATABASES: dict[str, dict[str, Any]] = {
     "default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
 }
 if DATABASES["default"].get("ENGINE") == "django.db.backends.postgresql":
-    DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=600)
+    DATABASES["default"]["CONN_MAX_AGE"] = env.int(
+        "DB_CONN_MAX_AGE", default=0 if IS_VERCEL else 600
+    )
     if env.bool("DB_SSL_REQUIRE", default=False):
         DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"
 
@@ -274,7 +295,7 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
     SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
-    if env.bool("USE_PROXY_SSL_HEADER", default=False):
+    if env.bool("USE_PROXY_SSL_HEADER", default=IS_VERCEL):
         SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SECURE = True
