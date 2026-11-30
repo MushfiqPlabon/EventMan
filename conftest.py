@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-import secrets
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
@@ -17,20 +15,6 @@ if TYPE_CHECKING:
     from events.permissions import UserRole
 
 
-def _ensure_test_env() -> None:
-    os.environ.setdefault("SECRET_KEY", secrets.token_urlsafe(32))
-    os.environ.setdefault("DEBUG", "True")
-
-
-_ensure_test_env()
-
-
-@pytest.hookimpl(tryfirst=True)
-def pytest_load_initial_conftests() -> None:
-    """Populate ephemeral test env vars before pytest-django initializes Django."""
-    _ensure_test_env()
-
-
 @pytest.fixture(autouse=True)
 def _isolated_runtime(settings: Any, tmp_path: Any) -> Iterator[None]:
     """Isolate storage, cache, tasks, rate limits, and email per test case."""
@@ -39,7 +23,9 @@ def _isolated_runtime(settings: Any, tmp_path: Any) -> Iterator[None]:
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
     }
     settings.MEDIA_ROOT = tmp_path / "media"
-    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    settings.MAILERS = {
+        "default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"},
+    }
     settings.CACHES = {
         "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
     }

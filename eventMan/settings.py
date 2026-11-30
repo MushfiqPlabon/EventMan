@@ -1,4 +1,4 @@
-"""Environment-driven Django 6.0 settings for EventMan."""
+"""Environment-driven Django 6.1 settings for EventMan."""
 
 from __future__ import annotations
 
@@ -183,7 +183,33 @@ ACCOUNT_RATE_LIMITS: dict[str, str] | bool = (
 if DEBUG and not CACHE_URL:
     SILENCED_SYSTEM_CHECKS = ["django_ratelimit.E003", "django_ratelimit.W001"]
 
-vars().update(env.email("EMAIL_URL", default="consolemail://"))
+_MAILER_OPTION_MAP: tuple[tuple[str, str], ...] = (
+    ("EMAIL_HOST", "host"),
+    ("EMAIL_PORT", "port"),
+    ("EMAIL_HOST_USER", "username"),
+    ("EMAIL_HOST_PASSWORD", "password"),
+    ("EMAIL_USE_TLS", "use_tls"),
+    ("EMAIL_USE_SSL", "use_ssl"),
+    ("EMAIL_TIMEOUT", "timeout"),
+    ("EMAIL_FILE_PATH", "file_path"),
+)
+
+
+def _build_mailer_config(raw: dict[str, Any]) -> dict[str, Any]:
+    """Translate django-environ email dict into a Django 6.1 MAILERS entry."""
+    options: dict[str, Any] = {
+        dest: raw[src] for src, dest in _MAILER_OPTION_MAP if raw.get(src) not in (None, "")
+    }
+    extra: dict[str, Any] = raw.get("OPTIONS") or {}
+    for query_key, option_key in (("TLS", "use_tls"), ("SSL", "use_ssl")):
+        if query_key in extra:
+            options.setdefault(option_key, str(extra[query_key]).lower() in {"1", "true", "yes"})
+    return {"BACKEND": raw["EMAIL_BACKEND"], "OPTIONS": options}
+
+
+MAILERS: dict[str, dict[str, Any]] = {
+    "default": _build_mailer_config(env.email("EMAIL_URL", default="consolemail://")),
+}
 DEFAULT_FROM_EMAIL: str = env.str("DEFAULT_FROM_EMAIL", default="noreply@eventman.local")
 CONTACT_EMAIL: str = env.str("CONTACT_EMAIL", default="admin@eventman.local")
 

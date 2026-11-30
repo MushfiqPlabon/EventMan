@@ -1,4 +1,4 @@
-"""Django 6.0 background task definitions for asynchronous email delivery."""
+"""Django 6.1 background task definitions for asynchronous email delivery."""
 
 from __future__ import annotations
 

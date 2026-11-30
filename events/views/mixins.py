@@ -27,7 +27,7 @@ def rate_setting(setting_name: str) -> Callable[[object, HttpRequest], str]:
 
 
 class HtmxPartialMixin:
-    """Route HTMX partial requests to Django 6.0 inline template partials."""
+    """Route HTMX partial requests to Django 6.1 inline template partials."""
 
     partial_map: ClassVar[Mapping[str, str]] = {}
     template_name: str = ""
