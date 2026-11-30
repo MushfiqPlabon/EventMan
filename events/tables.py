@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import ClassVar
 
 import django_tables2 as tables
 from django.conf import settings
@@ -14,19 +15,23 @@ User = get_user_model()
 
 
 class CurrencyAmountColumn(tables.Column):  # type: ignore[misc]
-    """Format numeric amounts with the env-configured currency symbol."""
+    """Format numeric amounts using the environment-configured currency symbol."""
+
+    @staticmethod
+    def format_amount(value: Decimal) -> str:
+        return f"{settings.CURRENCY_SYMBOL}{value:.2f}"
 
     def render(self, value: Decimal) -> str:
-        return f"{settings.CURRENCY_SYMBOL}{value:.2f}"
+        return self.format_amount(value)
 
 
 class BasePaymentTable(tables.Table):  # type: ignore[misc]
     """Shared columns for payment ledgers."""
 
-    event = tables.LinkColumn("events-detail", args=[tables.A("event__pk")])
+    event = tables.LinkColumn("events-detail", args=(tables.A("event__pk"),))
     amount = CurrencyAmountColumn()
     status = tables.TemplateColumn(
-        template_name="partials/_payment_status_badge.html", orderable=False
+        template_name="partials/_status_badge.html", orderable=False
     )
     created = tables.DateColumn(format="M d, Y", verbose_name="Date")
 
@@ -42,7 +47,14 @@ class AdminPaymentTable(BasePaymentTable):
 
     class Meta:
         model = Payment
-        fields = ("transaction_id", "customer", "event", "amount", "status", "created")
+        fields: ClassVar[tuple[str, ...]] = (
+            "transaction_id",
+            "customer",
+            "event",
+            "amount",
+            "status",
+            "created",
+        )
         empty_text = "No payments recorded yet."
 
 
@@ -51,34 +63,43 @@ class ParticipantPaymentTable(BasePaymentTable):
 
     class Meta:
         model = Payment
-        fields = ("event", "amount", "status", "transaction_id", "created")
+        fields: ClassVar[tuple[str, ...]] = (
+            "event",
+            "amount",
+            "status",
+            "transaction_id",
+            "created",
+        )
         empty_text = "You have not made any payments yet."
 
 
 class OrganizerEventTable(tables.Table):  # type: ignore[misc]
-    """Organizer event performance table with status badge and actions."""
+    """Organizer event performance table with status badge and row actions."""
 
-    name = tables.LinkColumn("events-detail", args=[tables.A("pk")])
+    name = tables.LinkColumn("events-detail", args=(tables.A("pk"),))
     ticket_price = CurrencyAmountColumn(verbose_name="Price")
     revenue = CurrencyAmountColumn(verbose_name="Revenue")
     status = tables.TemplateColumn(
-        template_name="partials/_event_status_badge.html", orderable=False
+        template_name="partials/_status_badge.html", orderable=False
     )
     actions = tables.TemplateColumn(
         template_name="partials/_organizer_event_actions.html",
         orderable=False,
-        attrs={
-            "th": {"class": "px-5 py-3 text-right"},
-            "td": {"class": "px-5 py-3 text-right whitespace-nowrap space-x-3"},
-        },
     )
 
     def render_ticket_price(self, value: Decimal) -> str:
-        return "Free" if value <= Decimal("0.00") else f"{settings.CURRENCY_SYMBOL}{value:.2f}"
+        return "Free" if value <= Decimal("0.00") else CurrencyAmountColumn.format_amount(value)
 
     class Meta:
         model = Event
-        fields = ("name", "ticket_price", "tickets_sold", "revenue", "status", "actions")
+        fields: ClassVar[tuple[str, ...]] = (
+            "name",
+            "ticket_price",
+            "tickets_sold",
+            "revenue",
+            "status",
+            "actions",
+        )
         empty_text = "You have not created any events yet."
 
 
@@ -97,5 +118,11 @@ class ParticipantTable(tables.Table):  # type: ignore[misc]
 
     class Meta:
         model = User
-        fields = ("username", "email", "full_name", "event_count", "roles")
+        fields: ClassVar[tuple[str, ...]] = (
+            "username",
+            "email",
+            "full_name",
+            "event_count",
+            "roles",
+        )
         empty_text = "No participants found."

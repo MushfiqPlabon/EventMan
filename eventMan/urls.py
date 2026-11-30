@@ -1,9 +1,14 @@
-"""Root URL configuration for EventMan."""
+"""Root URL configuration and custom HTTP error handlers for EventMan."""
 
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import URLPattern, URLResolver, include, path
+
+handler400 = "events.views.bad_request_view"
+handler403 = "events.views.permission_denied_view"
+handler404 = "events.views.page_not_found_view"
+handler500 = "events.views.server_error_view"
 
 urlpatterns: list[URLPattern | URLResolver] = [
     path("admin/", admin.site.urls),
