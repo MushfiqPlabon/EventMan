@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}500 Server Error - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<c-error-page code="500" heading="Internal Server Error" summary="An unexpected system condition prevented completion of this request." />
+{% endblock %}

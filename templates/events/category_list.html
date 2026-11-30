@@ -9,7 +9,7 @@
             <h1 class="text-3xl font-bold tracking-tight">Event Categories</h1>
             <p class="mt-1 text-sm text-muted-foreground">Browse published events grouped by topic.</p>
         </div>
-        {% if can_manage_categories %}<a href="{% url 'categories-create' %}" class="btn-primary">Create Category</a>{% endif %}
+        {% if can_create_categories %}<a href="{% url 'categories-create' %}" class="btn-primary">Create Category</a>{% endif %}
     </div>
 
     {% if object_list %}
@@ -22,7 +22,7 @@
                     </div>
                     <div class="flex items-center justify-between pt-3 border-t border-border/50 text-xs text-muted-foreground">
                         <span>{{ category.event_count }} published event{{ category.event_count|pluralize }}</span>
-                        {% if can_manage_categories %}
+                        {% if is_admin or user.is_authenticated and category.owner_id == user.pk %}
                             <div class="flex items-center gap-3 font-medium">
                                 <a href="{% url 'categories-update' category.pk %}" class="text-amber-600 dark:text-amber-400 hover:underline">Edit</a>
                                 <a href="{% url 'categories-delete' category.pk %}" class="text-destructive hover:underline">Delete</a>
@@ -35,8 +35,8 @@
     {% else %}
         <c-card class="p-12 text-center">
             <h2 class="text-xl font-semibold">No Categories Available</h2>
-            <p class="mt-2 text-sm text-muted-foreground">Categories help attendees filter events by interest.</p>
-            {% if can_manage_categories %}<a href="{% url 'categories-create' %}" class="btn-primary mt-5">Create Category</a>{% endif %}
+            <p class="mt-2 text-sm text-muted-foreground">Categories classify events by subject domain.</p>
+            {% if can_create_categories %}<a href="{% url 'categories-create' %}" class="btn-primary mt-5">Create Category</a>{% endif %}
         </c-card>
     {% endif %}
 </div>

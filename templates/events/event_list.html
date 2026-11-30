@@ -14,26 +14,12 @@
 
     <c-card class="p-5">
         <form method="get" action="{% url 'events-list' %}" hx-get="{% url 'events-list' %}" hx-target="#event-results" hx-swap="outerHTML" hx-trigger="input changed delay:300ms from:input, change from:select" hx-indicator="#search-indicator" class="grid grid-cols-1 gap-4 md:grid-cols-3 items-end">
-            <div class="space-y-1.5">
-                <label for="search-input" class="block text-sm font-medium">Search</label>
-                <input id="search-input" type="search" name="search" value="{{ search }}" placeholder="Search by name, location, or topic...">
-            </div>
-            <div class="space-y-1.5">
-                <label for="category-select" class="block text-sm font-medium">Category</label>
-                <select id="category-select" name="category">
-                    <option value="">All Categories</option>
-                    {% for cat in categories %}<option value="{{ cat.pk }}" {% if selected_category == cat.pk|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>{% endfor %}
-                </select>
-            </div>
-            <div class="space-y-1.5">
-                <label for="date-filter-select" class="block text-sm font-medium">Schedule</label>
-                <select id="date-filter-select" name="date_filter">
-                    <option value="">All Dates</option>
-                    <option value="upcoming" {% if date_filter == "upcoming" %}selected{% endif %}>Upcoming</option>
-                    <option value="today" {% if date_filter == "today" %}selected{% endif %}>Today</option>
-                    <option value="past" {% if date_filter == "past" %}selected{% endif %}>Past</option>
-                </select>
-            </div>
+            {% for field in filterset.form %}
+                <div class="space-y-1.5">
+                    <label for="{{ field.id_for_label }}" class="block text-sm font-medium">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
         </form>
         <div id="search-indicator" class="htmx-indicator mt-3 text-xs text-muted-foreground">Updating results...</div>
     </c-card>
@@ -44,11 +30,11 @@
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {% for event in object_list %}{% include "partials/_event_card.html" %}{% endfor %}
             </div>
-            {% include "partials/_pagination.html" with page_obj=page_obj query_suffix=query_suffix htmx_target="#event-results" %}
+            {% include "partials/_pagination.html" with page_obj=page_obj htmx_target="#event-results" %}
         {% else %}
             <c-card class="p-12 text-center">
                 <h2 class="text-xl font-semibold">No Events Found</h2>
-                <p class="mt-2 text-sm text-muted-foreground">Try adjusting your search or filter selections.</p>
+                <p class="mt-2 text-sm text-muted-foreground">Adjust search or filter criteria to view additional listings.</p>
             </c-card>
         {% endif %}
     </div>

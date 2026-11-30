@@ -9,9 +9,9 @@
             <h1 class="text-2xl font-bold tracking-tight">Edit Profile</h1>
             <p class="mt-1 text-sm text-muted-foreground">Update your account identity and contact preferences.</p>
         </div>
-        {% if user.profile.profile_picture %}
+        {% if object.profile_picture %}
             <div class="mb-6 flex items-center gap-4">
-                <img src="{{ user.profile.profile_picture.url }}" alt="Current profile picture" class="h-16 w-16 rounded-full object-cover border border-border">
+                <img src="{{ object.profile_picture.url }}" alt="Current profile picture" decoding="async" class="h-16 w-16 rounded-full object-cover border border-border">
                 <span class="text-xs text-muted-foreground">Current profile picture</span>
             </div>
         {% endif %}

@@ -17,7 +17,7 @@
     </div>
 
     {% partialdef organizer_stats inline %}
-    <div id="organizer-stats-cards" hx-get="{% url 'organizer_dashboard' %}?partial=organizer_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" class="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <div id="organizer-stats-cards" hx-get="{% url 'organizer-dashboard' %}?partial=organizer_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="grid grid-cols-1 gap-4 md:grid-cols-3">
         <c-stat-card label="Total Revenue" value="{{ CURRENCY_SYMBOL }}{{ stats.total_revenue|floatformat:2 }}" />
         <c-stat-card label="Tickets Sold" :value="stats.total_tickets_sold" />
         <c-stat-card label="Upcoming Published" :value="stats.upcoming_events_count" />
@@ -27,8 +27,8 @@
     <section class="space-y-4">
         <h2 class="text-xl font-semibold">Your Events</h2>
         {% partialdef organizer_events inline %}
-        <c-card id="organizer-events-table" hx-get="{% url 'organizer_dashboard' %}?partial=organizer_events&amp;page={{ events_table.page.number }}" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" class="overflow-hidden">
-            {% with table_query_suffix="&partial=organizer_events" table_htmx_target="#organizer-events-table" %}
+        <c-card id="organizer-events-table" hx-get="{% querystring partial='organizer_events' page=events_table.page.number %}" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="overflow-hidden">
+            {% with table_partial="organizer_events" table_htmx_target="#organizer-events-table" %}
                 {% render_table events_table %}
             {% endwith %}
         </c-card>

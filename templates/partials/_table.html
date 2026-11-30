@@ -3,15 +3,42 @@
 
 {% block table-wrapper %}
 <div class="overflow-x-auto">
-    {% block table %}{{ block.super }}{% endblock %}
+    <table class="min-w-full divide-y divide-border/60 text-sm">
+        {% if table.show_header %}
+            <thead class="bg-muted/50 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <tr>
+                    {% for column in table.columns %}
+                        <th class="px-5 py-3">
+                            {% if column.orderable %}
+                                <a href="{% querystring sort=column.order_by_alias.next partial=None %}"
+                                   {% if table_htmx_target %}hx-get="{% querystring sort=column.order_by_alias.next partial=table_partial %}" hx-target="{{ table_htmx_target }}" hx-swap="outerHTML" hx-indicator="#global-progress-bar"{% endif %}
+                                   class="hover:underline">{{ column.header }}</a>
+                            {% else %}
+                                {{ column.header }}
+                            {% endif %}
+                        </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+        {% endif %}
+        <tbody class="divide-y divide-border/40">
+            {% for row in table.paginated_rows %}
+                <tr>
+                    {% for column, cell in row.items %}
+                        <td class="px-5 py-3">{{ cell }}</td>
+                    {% endfor %}
+                </tr>
+            {% empty %}
+                {% if table.empty_text %}
+                    <tr><td colspan="{{ table.columns|length }}" class="px-5 py-10 text-center text-muted-foreground">{{ table.empty_text }}</td></tr>
+                {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
     {% if table.page and table.paginator.num_pages > 1 %}
         <div class="px-5 pb-4">
-            {% include "partials/_pagination.html" with page_obj=table.page query_suffix=table_query_suffix htmx_target=table_htmx_target %}
+            {% include "partials/_pagination.html" with page_obj=table.page htmx_target=table_htmx_target htmx_partial=table_partial %}
         </div>
     {% endif %}
 </div>
-{% endblock %}
-
-{% block table.tbody.empty_text %}
-<tr><td colspan="{{ table.columns|length }}" class="px-5 py-10 text-center text-muted-foreground">{{ table.empty_text }}</td></tr>
 {% endblock %}

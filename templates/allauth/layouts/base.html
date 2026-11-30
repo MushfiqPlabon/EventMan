@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}{% block head_title %}Account{% endblock %} - {{ SITE_NAME }}{% endblock %}
+
+{% block main %}
+<div class="mx-auto flex min-h-[75vh] max-w-lg items-center px-4 py-12">
+    <c-card class="w-full p-8 space-y-5">
+        {% block content %}{% endblock %}
+    </c-card>
+</div>
+{% endblock %}

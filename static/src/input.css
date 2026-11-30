@@ -57,31 +57,22 @@
 }
 
 @layer components {
-  .btn-primary {
-    @apply inline-flex min-h-10 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
+  .btn-primary, .btn-secondary, .btn-danger {
+    @apply inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
   }
-  .btn-secondary {
-    @apply inline-flex min-h-10 items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground shadow-sm transition hover:bg-accent hover:text-accent-foreground active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
-  }
-  .btn-danger {
-    @apply inline-flex min-h-10 items-center justify-center rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground shadow transition hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
-  }
+  .btn-primary { @apply bg-primary text-primary-foreground shadow hover:opacity-90; }
+  .btn-secondary { @apply border border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground; }
+  .btn-danger { @apply bg-destructive text-destructive-foreground shadow hover:opacity-90; }
   .card-surface {
     @apply rounded-xl border border-border/60 bg-card/85 text-card-foreground shadow-sm backdrop-blur-md;
   }
   .toast-alert {
     @apply flex items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm shadow-lg;
-    animation: toast-fade 3.8s ease forwards;
   }
   .htmx-indicator { @apply pointer-events-none opacity-0 transition-opacity duration-200; }
   .htmx-request .htmx-indicator, .htmx-indicator.htmx-request { @apply pointer-events-auto opacity-100; }
   #global-progress-bar { @apply fixed top-0 left-0 z-50 h-0.5 w-0 bg-primary opacity-0 transition-all duration-300; }
   #global-progress-bar.htmx-request { @apply w-full opacity-100; }
-}
-
-@keyframes toast-fade {
-  0%, 82% { opacity: 1; }
-  100% { opacity: 0; visibility: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {

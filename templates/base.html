@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
     <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
     <script nonce="{{ csp_nonce }}">
         try {
@@ -12,11 +13,11 @@
             }
         } catch (e) {}
     </script>
-    <link rel="stylesheet" href="{% static 'dist/output.css' %}">
+    <link rel="stylesheet" href="{% static 'output.css' %}">
     {% htmx_script %}
-    <script src="{% static 'dist/app.js' %}" defer></script>
+    <script src="{% static 'app.js' %}" defer></script>
 </head>
-<body class="relative min-h-screen flex flex-col font-sans antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' hx-indicator="#global-progress-bar">
+<body class="relative min-h-screen flex flex-col font-sans antialiased" data-toast-duration="{{ TOAST_DURATION_MS }}" data-max-upload-bytes="{{ MAX_UPLOAD_IMAGE_BYTES }}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <div id="global-progress-bar" aria-hidden="true"></div>
     <div id="toast-container" class="fixed top-4 right-4 z-50 flex max-w-sm flex-col gap-2" aria-live="polite"></div>
     <div class="fixed inset-0 -z-10 h-full w-full bg-background"><div class="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-secondary/20"></div></div>
@@ -26,39 +27,20 @@
             <div class="flex items-center gap-6">
                 <a href="{% url 'home' %}" class="text-lg font-bold tracking-tight">{{ SITE_NAME }}</a>
                 <nav class="hidden md:flex items-center gap-5 text-sm font-medium" aria-label="Primary">
-                    <a href="{% url 'events-list' %}" class="text-muted-foreground hover:text-foreground">Events</a>
-                    <a href="{% url 'categories-list' %}" class="text-muted-foreground hover:text-foreground">Categories</a>
-                    {% if is_organizer %}<a href="{% url 'participant_list' %}" class="text-muted-foreground hover:text-foreground">Participants</a>{% endif %}
+                    {% include "partials/_nav_links.html" with nav_mode="primary" %}
                 </nav>
             </div>
             <div class="flex items-center gap-2 sm:gap-3">
                 <div class="hidden md:flex items-center gap-3 text-sm font-medium">
-                    {% if user.is_authenticated %}
-                        <a href="{% url 'dashboard_redirect' %}" class="text-muted-foreground hover:text-foreground">Dashboard</a>
-                        <a href="{% url 'profile' %}" class="text-muted-foreground hover:text-foreground">Profile</a>
-                        <a href="{% url 'account_logout' %}" class="btn-secondary">Logout</a>
-                    {% else %}
-                        <a href="{% url 'account_login' %}" class="text-muted-foreground hover:text-foreground">Sign In</a>
-                        <a href="{% url 'account_signup' %}" class="btn-primary">Sign Up</a>
-                    {% endif %}
+                    {% include "partials/_nav_links.html" with nav_mode="auth" %}
                 </div>
-                <button id="darkModeToggle" type="button" aria-label="Toggle color theme" aria-pressed="false" class="inline-flex h-10 w-10 items-center justify-center rounded-md border border-input bg-background text-sm hover:bg-accent">
+                <button id="darkModeToggle" type="button" aria-label="Toggle color theme" aria-pressed="false" class="inline-flex h-11 w-11 items-center justify-center rounded-md border border-input bg-background text-sm hover:bg-accent">
                     <span class="dark:hidden" aria-hidden="true">🌙</span><span class="hidden dark:inline" aria-hidden="true">☀️</span>
                 </button>
-                <details class="relative md:hidden">
-                    <summary aria-label="Toggle navigation menu" class="list-none cursor-pointer inline-flex h-10 w-10 items-center justify-center rounded-md border border-input bg-background hover:bg-accent">☰</summary>
+                <details data-mobile-menu class="relative md:hidden">
+                    <summary aria-label="Toggle navigation menu" class="list-none cursor-pointer inline-flex h-11 w-11 items-center justify-center rounded-md border border-input bg-background hover:bg-accent">☰</summary>
                     <nav class="absolute right-0 mt-2 w-56 rounded-lg border border-border bg-card p-2 shadow-lg space-y-1 text-sm font-medium" aria-label="Mobile Navigation">
-                        <a href="{% url 'events-list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Events</a>
-                        <a href="{% url 'categories-list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Categories</a>
-                        {% if is_organizer %}<a href="{% url 'participant_list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Participants</a>{% endif %}
-                        {% if user.is_authenticated %}
-                            <a href="{% url 'dashboard_redirect' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Dashboard</a>
-                            <a href="{% url 'profile' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Profile</a>
-                            <a href="{% url 'account_logout' %}" class="block rounded-md px-3 py-2 text-destructive hover:bg-accent">Logout</a>
-                        {% else %}
-                            <a href="{% url 'account_login' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Sign In</a>
-                            <a href="{% url 'account_signup' %}" class="block rounded-md px-3 py-2 bg-primary text-primary-foreground text-center">Sign Up</a>
-                        {% endif %}
+                        {% include "partials/_nav_links.html" with nav_mode="mobile" %}
                     </nav>
                 </details>
             </div>
@@ -69,11 +51,14 @@
         {% if messages %}
             <div class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8 space-y-2">
                 {% for message in messages %}
-                    <div role="status" class="rounded-lg px-4 py-3 text-sm font-medium text-white shadow {% if 'success' in message.tags %}bg-emerald-600{% elif 'error' in message.tags %}bg-red-600{% elif 'warning' in message.tags %}bg-amber-600{% else %}bg-slate-700{% endif %}">{{ message }}</div>
+                    <div role="status" data-auto-dismiss="true" class="toast-alert font-medium text-white {% if 'success' in message.tags %}bg-emerald-600{% elif 'error' in message.tags %}bg-red-600{% elif 'warning' in message.tags %}bg-amber-600{% else %}bg-slate-700{% endif %}">
+                        <span>{{ message }}</span>
+                        <button type="button" data-dismiss-toast aria-label="Dismiss notification" class="rounded px-1.5 py-0.5 text-white/80 hover:text-white">×</button>
+                    </div>
                 {% endfor %}
             </div>
         {% endif %}
-        {% block content %}{% endblock %}
+        {% block main %}{% block content %}{% endblock %}{% endblock %}
     </main>
 
     <footer class="border-t border-border/60 bg-background/85 backdrop-blur-md">

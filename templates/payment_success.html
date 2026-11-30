@@ -10,7 +10,7 @@
         <p class="text-sm text-muted-foreground">Your ticket for <strong>{{ event.name }}</strong> has been confirmed and added to your dashboard.</p>
         <div class="flex flex-col sm:flex-row gap-3 pt-2">
             <a href="{% url 'events-detail' event.pk %}" class="btn-secondary flex-1">View Event</a>
-            <a href="{% url 'participant_dashboard' %}" class="btn-primary flex-1">My Dashboard</a>
+            <a href="{% url 'participant-dashboard' %}" class="btn-primary flex-1">My Dashboard</a>
         </div>
     </c-card>
 </div>

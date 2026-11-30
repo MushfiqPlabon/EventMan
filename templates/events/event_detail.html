@@ -6,10 +6,10 @@
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
     <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <c-card class="lg:col-span-2 overflow-hidden">
-            {% if event.image %}<img src="{{ event.image.url }}" alt="{{ event.name }}" class="h-72 sm:h-96 w-full object-cover">{% endif %}
+            {% if event.image %}<img src="{{ event.image.url }}" alt="{{ event.name }}" decoding="async" class="h-72 sm:h-96 w-full object-cover">{% endif %}
             <div class="p-6 sm:p-8 space-y-5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    {% include "partials/_event_status_badge.html" with record=event %}
+                    {% include "partials/_status_badge.html" with record=event %}
                     <span class="text-xs text-muted-foreground">{{ view_count }} view{{ view_count|pluralize }}</span>
                 </div>
                 <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">{{ event.name }}</h1>
@@ -36,7 +36,7 @@
                         {% elif is_attending %}
                             <div class="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-center text-sm font-medium text-emerald-700 dark:text-emerald-300">Ticket Confirmed</div>
                         {% else %}
-                            <a href="{% url 'event_checkout' event.pk %}" class="btn-primary w-full">Buy Ticket ({{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }})</a>
+                            <a href="{% url 'event-checkout' event.pk %}" class="btn-primary w-full">Buy Ticket ({{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }})</a>
                         {% endif %}
                     {% else %}
                         <a href="{% url 'account_login' %}?next={{ request.path }}" class="btn-primary w-full">Sign In to {% if event.is_free %}RSVP{% else %}Purchase Ticket{% endif %}</a>
