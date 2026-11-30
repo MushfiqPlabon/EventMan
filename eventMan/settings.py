@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,7 @@ ALLOWED_HOSTS: list[str] = env.list("ALLOWED_HOSTS", default=["127.0.0.1", "loca
 CSRF_TRUSTED_ORIGINS: list[str] = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 SITE_BASE_URL: str = env.str("SITE_BASE_URL", default="http://127.0.0.1:8000").rstrip("/")
 SITE_NAME: str = env.str("SITE_NAME", default="EventMan")
+LEGAL_EFFECTIVE_DATE: str = env.str("LEGAL_EFFECTIVE_DATE", default="2026-12-01")
 
 INSTALLED_APPS: list[str] = [
     "django.contrib.admin",
@@ -34,6 +36,7 @@ INSTALLED_APPS: list[str] = [
     "allauth.account",
     "django_htmx",
     "neapolitan",
+    "django_filters",
     "django_tables2",
     "django_cotton",
     "events",
@@ -53,6 +56,7 @@ MIDDLEWARE: list[str] = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
+    "django_ratelimit.middleware.RatelimitMiddleware",
     *(["debug_toolbar.middleware.DebugToolbarMiddleware"] if DEBUG else []),
 ]
 
@@ -86,8 +90,16 @@ if DATABASES["default"].get("ENGINE") == "django.db.backends.postgresql":
     if env.bool("DB_SSL_REQUIRE", default=False):
         DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"
 
+CACHE_URL: str = env.str("CACHE_URL", default="")
 CACHES: dict[str, dict[str, Any]] = {
     "default": env.cache("CACHE_URL", default="locmemcache://"),
+}
+
+TASKS_BACKEND: str = env.str(
+    "TASKS_BACKEND", default="django.tasks.backends.immediate.ImmediateBackend"
+)
+TASKS: dict[str, dict[str, Any]] = {
+    "default": {"BACKEND": TASKS_BACKEND},
 }
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -107,11 +119,15 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_DIRS = [BASE_DIR / "static"]
+STATICFILES_DIRS = [BASE_DIR / "static" / "dist"]
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 CLOUDINARY_URL: str = env.str("CLOUDINARY_URL", default="")
+CLOUDINARY_TIMEOUT_SECONDS: int = env.int("CLOUDINARY_TIMEOUT_SECONDS", default=15)
+MAX_UPLOAD_IMAGE_BYTES: int = env.int("MAX_UPLOAD_IMAGE_BYTES", default=5242880)
+MAX_REMOTE_DOWNLOAD_BYTES: int = env.int("MAX_REMOTE_DOWNLOAD_BYTES", default=10485760)
+
 STORAGES: dict[str, dict[str, str]] = {
     "default": {
         "BACKEND": (
@@ -128,7 +144,7 @@ STORAGES: dict[str, dict[str, str]] = {
         ),
     },
 }
-WHITENOISE_MAX_AGE = 0 if DEBUG else 31536000
+WHITENOISE_MAX_AGE: int = 0 if DEBUG else env.int("WHITENOISE_MAX_AGE", default=31536000)
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 SITE_ID = 1
 
@@ -144,6 +160,28 @@ ACCOUNT_LOGIN_METHODS = {"username", "email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "username*", "password1*", "password2*"]
 ACCOUNT_FORMS = {"signup": "events.forms.RoleSignupForm"}
 
+RATELIMIT_ENABLE: bool = env.bool("RATELIMIT_ENABLE", default=True)
+RATELIMIT_USE_CACHE: str = env.str("RATELIMIT_USE_CACHE", default="default")
+RATELIMIT_VIEW = "events.views.errors.ratelimited_handler"
+RATELIMIT_CONTACT: str = env.str("RATELIMIT_CONTACT", default="5/m")
+RATELIMIT_RSVP: str = env.str("RATELIMIT_RSVP", default="20/m")
+RATELIMIT_PAYMENT: str = env.str("RATELIMIT_PAYMENT", default="10/m")
+RATELIMIT_MUTATION: str = env.str("RATELIMIT_MUTATION", default="30/m")
+RATELIMIT_PROFILE: str = env.str("RATELIMIT_PROFILE", default="15/m")
+
+ACCOUNT_RATE_LIMITS: dict[str, str] | bool = (
+    {
+        "login": env.str("ACCOUNT_RATELIMIT_LOGIN", default="30/m/ip"),
+        "signup": env.str("ACCOUNT_RATELIMIT_SIGNUP", default="20/m/ip"),
+        "reset_password": env.str("ACCOUNT_RATELIMIT_RESET_PASSWORD", default="20/m/ip,5/m/key"),
+        "change_password": env.str("ACCOUNT_RATELIMIT_CHANGE_PASSWORD", default="5/m/user"),
+    }
+    if RATELIMIT_ENABLE
+    else False
+)
+if DEBUG and not CACHE_URL:
+    SILENCED_SYSTEM_CHECKS = ["django_ratelimit.E003", "django_ratelimit.W001"]
+
 vars().update(env.email("EMAIL_URL", default="consolemail://"))
 DEFAULT_FROM_EMAIL: str = env.str("DEFAULT_FROM_EMAIL", default="noreply@eventman.local")
 CONTACT_EMAIL: str = env.str("CONTACT_EMAIL", default="admin@eventman.local")
@@ -156,6 +194,9 @@ HTMX_POLL_INTERVAL_SECONDS: int = env.int("HTMX_POLL_INTERVAL_SECONDS", default=
 EVENTS_PER_PAGE: int = env.int("EVENTS_PER_PAGE", default=12)
 PAYMENTS_PER_PAGE: int = env.int("PAYMENTS_PER_PAGE", default=20)
 PARTICIPANTS_PER_PAGE: int = env.int("PARTICIPANTS_PER_PAGE", default=25)
+FEATURED_EVENTS_LIMIT: int = env.int("FEATURED_EVENTS_LIMIT", default=6)
+RECENT_PARTICIPANTS_LIMIT: int = env.int("RECENT_PARTICIPANTS_LIMIT", default=5)
+TOAST_DURATION_MS: int = env.int("TOAST_DURATION_MS", default=4000)
 
 SSLCOMMERZ_STORE_ID: str = env.str("SSLCOMMERZ_STORE_ID", default="")
 SSLCOMMERZ_STORE_PASS: str = env.str("SSLCOMMERZ_STORE_PASS", default="")
@@ -166,61 +207,62 @@ SSLCOMMERZ_DEFAULT_CITY: str = env.str("SSLCOMMERZ_DEFAULT_CITY", default="Dhaka
 SSLCOMMERZ_DEFAULT_ADDRESS: str = env.str("SSLCOMMERZ_DEFAULT_ADDRESS", default="Dhaka")
 SSLCOMMERZ_DEFAULT_POSTCODE: str = env.str("SSLCOMMERZ_DEFAULT_POSTCODE", default="1000")
 SSLCOMMERZ_DEFAULT_PHONE: str = env.str("SSLCOMMERZ_DEFAULT_PHONE", default="01700000000")
+SSLCOMMERZ_PRODUCT_PROFILE: str = env.str("SSLCOMMERZ_PRODUCT_PROFILE", default="general")
+SSLCOMMERZ_DEFAULT_CATEGORY: str = env.str("SSLCOMMERZ_DEFAULT_CATEGORY", default="Event")
+SSLCOMMERZ_PRODUCT_NAME_MAX_LEN: int = env.int("SSLCOMMERZ_PRODUCT_NAME_MAX_LEN", default=250)
 
 DEMO_ADMIN_PASSWORD: str = env.str("DEMO_ADMIN_PASSWORD", default="")
 DEMO_ORGANIZER_PASSWORD: str = env.str("DEMO_ORGANIZER_PASSWORD", default="")
 DEMO_PARTICIPANT_PASSWORD: str = env.str("DEMO_PARTICIPANT_PASSWORD", default="")
+DEMO_IMAGE_BASE_URL: str = env.str("DEMO_IMAGE_BASE_URL", default="https://picsum.photos/seed")
+DEMO_IMAGE_TIMEOUT_SECONDS: int = env.int("DEMO_IMAGE_TIMEOUT_SECONDS", default=10)
+DEMO_EVENT_LOCATION: str = env.str("DEMO_EVENT_LOCATION", default="Dhaka Convention Hall")
+DEMO_PAID_EVENT_PRICE: Decimal = Decimal(env.str("DEMO_PAID_EVENT_PRICE", default="99.99"))
+DEMO_EMAIL_DOMAIN: str = env.str("DEMO_EMAIL_DOMAIN", default="example.com")
 
 DJANGO_TABLES2_TEMPLATE = "partials/_table.html"
-DJANGO_TABLES2_TABLE_ATTRS: dict[str, Any] = {
-    "class": "min-w-full divide-y divide-border/60 text-sm",
-    "thead": {
-        "class": "bg-muted/50 text-left text-xs font-semibold uppercase "
-        "tracking-wider text-muted-foreground",
-    },
-    "th": {"class": "px-5 py-3"},
-    "td": {"class": "px-5 py-3"},
-    "tbody": {"class": "divide-y divide-border/40"},
-}
 
 if DEBUG:
     INTERNAL_IPS = env.list("INTERNAL_IPS", default=["127.0.0.1"])
 
+CSP_IMG_ORIGINS: list[str] = env.list("CSP_IMG_ORIGINS", default=["https://res.cloudinary.com"])
+CSP_FORM_ACTION_ORIGINS: list[str] = env.list(
+    "CSP_FORM_ACTION_ORIGINS",
+    default=["https://sandbox.sslcommerz.com", "https://securepay.sslcommerz.com"],
+)
 SECURE_CSP: dict[str, list[Any]] = {
     "default-src": [CSP.SELF],
     "script-src": [CSP.SELF, CSP.NONCE],
-    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
-    "img-src": [CSP.SELF, "data:", "https://res.cloudinary.com"],
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE] if DEBUG else [CSP.SELF],
+    "img-src": [CSP.SELF, "data:", *CSP_IMG_ORIGINS],
     "connect-src": [CSP.SELF],
-    "form-action": [
-        CSP.SELF,
-        "https://sandbox.sslcommerz.com",
-        "https://securepay.sslcommerz.com",
-    ],
+    "form-action": [CSP.SELF, *CSP_FORM_ACTION_ORIGINS],
     "frame-ancestors": [CSP.NONE],
 }
 
 if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
-    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=31536000)
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
     SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    if env.bool("USE_PROXY_SSL_HEADER", default=False):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SECURE = True
     SESSION_COOKIE_HTTPONLY = True
     CSRF_COOKIE_HTTPONLY = True
 
+LOG_LEVEL: str = env.str("LOG_LEVEL", default="INFO")
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {"verbose": {"format": "{levelname} {asctime} {name} {message}", "style": "{"}},
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "verbose"}},
-    "root": {"handlers": ["console"], "level": "INFO"},
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
     "loggers": {
-        "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
-        "events": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        "events": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
     },
 }

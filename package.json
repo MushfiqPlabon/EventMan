@@ -8,11 +8,13 @@
     "build:css": "bunx @tailwindcss/cli -i ./static/src/input.css -o ./static/dist/output.css --minify",
     "build:ts": "bun build ./static/src/ts/app.ts --outfile ./static/dist/app.js --target browser --minify",
     "typecheck": "bunx tsc --noEmit",
+    "test": "bun test",
     "build": "bun run typecheck && bun run build:css && bun run build:ts"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.0.0",
     "@tailwindcss/forms": "^0.5.10",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0"
   }

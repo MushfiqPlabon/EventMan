@@ -18,6 +18,7 @@ dependencies = [
     "neapolitan>=26.0",
     "django-tables2>=2.7.0",
     "django-cotton>=2.0.0",
+    "django-ratelimit>=4.1.0",
 ]
 
 [dependency-groups]
@@ -46,13 +47,13 @@ line-length = 100
 exclude = ["events/migrations"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "C90", "S", "ARG", "ERA", "SIM", "RET"]
+select = ["E", "F", "W", "I", "UP", "B", "C90", "S", "ARG", "ERA", "SIM", "RET", "BLE", "TRY400", "PERF", "RUF", "PLR2004"]
 
 [tool.ruff.lint.mccabe]
-max-complexity = 10
+max-complexity = 6
 
 [tool.ruff.lint.per-file-ignores]
-"events/tests/*.py" = ["S101", "S105", "S106", "ARG001"]
+"events/tests/*.py" = ["S101", "S105", "S106", "ARG001", "PLR2004"]
 "conftest.py" = ["S101", "ARG001"]
 
 [tool.mypy]
@@ -75,5 +76,7 @@ module = [
     "neapolitan.*",
     "django_tables2.*",
     "django_cotton.*",
+    "django_ratelimit.*",
+    "django_filters.*",
 ]
 ignore_missing_imports = true
