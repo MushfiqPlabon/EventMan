@@ -1,10 +1,8 @@
 {% extends "base.html" %}
-
 {% block title %}{% block head_title %}Account{% endblock %} - {{ SITE_NAME }}{% endblock %}
-
 {% block main %}
 <div class="mx-auto flex min-h-[75vh] max-w-lg items-center px-4 py-12">
-    <c-card class="w-full p-8 space-y-5">
+    <c-card id="allauth-shell" class="w-full p-8 space-y-5 [&_a:not(.btn-primary):not(.btn-secondary)]:font-medium [&_a:not(.btn-primary):not(.btn-secondary)]:text-primary [&_a:not(.btn-primary):not(.btn-secondary)]:hover:underline">
         {% block content %}{% endblock %}
     </c-card>
 </div>

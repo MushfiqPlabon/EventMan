@@ -4,10 +4,10 @@ EventMan is a Django 6.0 web application for event publishing, role-scoped categ
 
 ## Technology Stack
 
-- **Backend:** Python 3.12+, Django 6.0, `django-allauth`, `django-htmx`, `neapolitan`, `django-filter`, `django-tables2`, `django-cotton`, `django-ratelimit`, `django-environ`, `django.tasks`
+- **Backend:** Python 3.12+, Django 6.0, `django-allauth`, `django-htmx`, `neapolitan`, `django-filter`, `django-tables2`, `django-cotton`, `django-ratelimit`, `django-health-check`, `django-environ`, `django.tasks`
 - **Database & Cache:** SQLite (local development) / PostgreSQL (production with `SearchVector` indexing) and `LocMemCache` (local) / Redis (`django-redis`) in production
 - **Media & Static Delivery:** WhiteNoise (compiled static assets in `static/dist/`) and optional Cloudinary storage (`events/storage.py`)
-- **Frontend:** Tailwind CSS v4 (`@tailwindcss/forms`), strict TypeScript OOP controllers (`static/src/ts/app.ts`), and HTMX 2.x
+- **Frontend:** Tailwind CSS v4 (`@tailwindcss/forms`), strict TypeScript OOP controllers (`static/src/ts/app.ts`), HTMX 2.x, and the native HTML Popover API
 - **Tooling:** `uv` / `uvx` (Python dependency, lint, type-check, and test execution) and `bun` / `bunx` (TypeScript compilation, unit tests via `happy-dom`, and CSS bundling)
 
 ## Architecture Overview
@@ -19,7 +19,7 @@ EventMan is a Django 6.0 web application for event publishing, role-scoped categ
   - `payments.py`: Concurrent-safe checkout session initiation, off-lock SSLCommerz verification, atomic ticket finalization, and authorized failure marking.
   - `notifications.py` & `events/tasks.py`: Header-sanitized HTML/plain-text email generation dispatched through Django 6.0 `django.tasks`.
   - `analytics.py`: Read-through cached statistics and view-counter tracking with mutation-time invalidation.
-- `events/views/`: Domain-sliced class-based views (`mixins.py`, `catalog.py`, `dashboards.py`, `commerce.py`, `account.py`, `public.py`, `errors.py`) enforcing RBAC, ownership isolation, lazy partial loading, and `django-ratelimit`.
+- `events/views/`: Domain-sliced class-based views (`mixins.py`, `catalog.py`, `dashboards.py` using `SingleTableMixin`/`SingleTableView`, `commerce.py`, `account.py`, `public.py`, unified `errors.py`) enforcing RBAC, ownership isolation, lazy partial loading, and `django-ratelimit`. `/health/` delegates to `django-health-check`.
 
 ## Security Controls
 

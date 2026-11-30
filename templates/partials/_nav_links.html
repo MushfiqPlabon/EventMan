@@ -1,26 +1,15 @@
-{% if nav_mode == "mobile" %}
-    <a href="{% url 'events-list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Events</a>
-    <a href="{% url 'categories-list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Categories</a>
-    {% if is_organizer %}<a href="{% url 'participant-list' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Participants</a>{% endif %}
+{% if section != "auth" %}
+    <a href="{% url 'events-list' %}" class="{{ link_cls }}">Events</a>
+    <a href="{% url 'categories-list' %}" class="{{ link_cls }}">Categories</a>
+    {% if is_organizer %}<a href="{% url 'participant-list' %}" class="{{ link_cls }}">Participants</a>{% endif %}
+{% endif %}
+{% if section != "primary" %}
     {% if user.is_authenticated %}
-        <a href="{% url 'dashboard-redirect' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Dashboard</a>
-        <a href="{% url 'profile' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Profile</a>
-        <a href="{% url 'account_logout' %}" class="block rounded-md px-3 py-2 text-destructive hover:bg-accent">Logout</a>
+        <a href="{% url 'dashboard-redirect' %}" class="{{ link_cls }}">Dashboard</a>
+        <a href="{% url 'profile' %}" class="{{ link_cls }}">Profile</a>
+        <a href="{% url 'account_logout' %}" class="{% if section == 'mobile' %}{{ link_cls }} text-destructive{% else %}btn-secondary{% endif %}">Logout</a>
     {% else %}
-        <a href="{% url 'account_login' %}" class="block rounded-md px-3 py-2 hover:bg-accent">Sign In</a>
-        <a href="{% url 'account_signup' %}" class="block rounded-md px-3 py-2 bg-primary text-primary-foreground text-center">Sign Up</a>
+        <a href="{% url 'account_login' %}" class="{{ link_cls }}">Sign In</a>
+        <a href="{% url 'account_signup' %}" class="{% if section == 'mobile' %}block rounded-md px-3 py-2 bg-primary text-primary-foreground text-center{% else %}btn-primary{% endif %}">Sign Up</a>
     {% endif %}
-{% elif nav_mode == "auth" %}
-    {% if user.is_authenticated %}
-        <a href="{% url 'dashboard-redirect' %}" class="text-muted-foreground hover:text-foreground">Dashboard</a>
-        <a href="{% url 'profile' %}" class="text-muted-foreground hover:text-foreground">Profile</a>
-        <a href="{% url 'account_logout' %}" class="btn-secondary">Logout</a>
-    {% else %}
-        <a href="{% url 'account_login' %}" class="text-muted-foreground hover:text-foreground">Sign In</a>
-        <a href="{% url 'account_signup' %}" class="btn-primary">Sign Up</a>
-    {% endif %}
-{% else %}
-    <a href="{% url 'events-list' %}" class="text-muted-foreground hover:text-foreground">Events</a>
-    <a href="{% url 'categories-list' %}" class="text-muted-foreground hover:text-foreground">Categories</a>
-    {% if is_organizer %}<a href="{% url 'participant-list' %}" class="text-muted-foreground hover:text-foreground">Participants</a>{% endif %}
 {% endif %}

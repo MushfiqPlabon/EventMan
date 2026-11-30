@@ -4,7 +4,6 @@ import { Window } from "happy-dom";
 import {
   EventManApp,
   FormValidationController,
-  MobileMenuController,
   OptimisticRsvpController,
   ThemeController,
   ToastManager,
@@ -17,11 +16,6 @@ function createTestDocument(): { win: Window; doc: Document } {
   doc.body.dataset.maxUploadBytes = "1024";
   doc.body.innerHTML = `
     <button id="darkModeToggle" type="button" aria-pressed="false"></button>
-    <details data-mobile-menu open>
-      <summary>Menu</summary>
-      <nav><a href="/events/">Events</a></nav>
-    </details>
-    <div id="outside-target">Outside</div>
     <div id="toast-container"></div>
     <button id="rsvp-btn" data-rsvp-btn data-attending="false" class="w-full btn-primary">RSVP for Free</button>
     <span id="participant-count">4</span>
@@ -40,9 +34,7 @@ describe("EventMan TypeScript Controllers", () => {
   });
 
   it("ThemeController toggles dark class, aria-pressed, and localStorage", () => {
-    const controller = new ThemeController(doc, win.localStorage as unknown as Storage);
-    controller.attach();
-
+    new ThemeController(doc, win.localStorage as unknown as Storage).attach();
     const toggle = doc.getElementById("darkModeToggle") as HTMLButtonElement;
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
 
@@ -79,21 +71,6 @@ describe("EventMan TypeScript Controllers", () => {
     expect(container.children.length).toBe(0);
   });
 
-  it("MobileMenuController closes open menu on outside click and Escape", () => {
-    new MobileMenuController(doc).attach();
-    const menu = doc.querySelector("details[data-mobile-menu]") as HTMLDetailsElement;
-    expect(menu.open).toBe(true);
-
-    doc.getElementById("outside-target")?.dispatchEvent(
-      new win.Event("click", { bubbles: true }) as unknown as Event
-    );
-    expect(menu.open).toBe(false);
-
-    menu.open = true;
-    doc.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }) as unknown as Event);
-    expect(menu.open).toBe(false);
-  });
-
   it("OptimisticRsvpController flips state immediately and rolls back on error", () => {
     new OptimisticRsvpController(doc).attach();
     const btn = doc.getElementById("rsvp-btn") as HTMLElement;
@@ -122,17 +99,11 @@ describe("EventMan TypeScript Controllers", () => {
     expect(validator.maxUploadBytes).toBe(1024);
 
     const input = doc.getElementById("file-input") as HTMLInputElement;
-    Object.defineProperty(input, "files", {
-      value: [{ size: 2048 }],
-      configurable: true,
-    });
+    Object.defineProperty(input, "files", { value: [{ size: 2048 }], configurable: true });
     input.dispatchEvent(new win.Event("change", { bubbles: true }) as unknown as Event);
     expect(input.validationMessage).toContain("exceeds the maximum limit");
 
-    Object.defineProperty(input, "files", {
-      value: [{ size: 512 }],
-      configurable: true,
-    });
+    Object.defineProperty(input, "files", { value: [{ size: 512 }], configurable: true });
     input.dispatchEvent(new win.Event("change", { bubbles: true }) as unknown as Event);
     expect(input.validationMessage).toBe("");
   });

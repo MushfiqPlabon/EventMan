@@ -27,22 +27,20 @@
             <div class="flex items-center gap-6">
                 <a href="{% url 'home' %}" class="text-lg font-bold tracking-tight">{{ SITE_NAME }}</a>
                 <nav class="hidden md:flex items-center gap-5 text-sm font-medium" aria-label="Primary">
-                    {% include "partials/_nav_links.html" with nav_mode="primary" %}
+                    {% include "partials/_nav_links.html" with section="primary" link_cls="text-muted-foreground hover:text-foreground" %}
                 </nav>
             </div>
             <div class="flex items-center gap-2 sm:gap-3">
                 <div class="hidden md:flex items-center gap-3 text-sm font-medium">
-                    {% include "partials/_nav_links.html" with nav_mode="auth" %}
+                    {% include "partials/_nav_links.html" with section="auth" link_cls="text-muted-foreground hover:text-foreground" %}
                 </div>
                 <button id="darkModeToggle" type="button" aria-label="Toggle color theme" aria-pressed="false" class="inline-flex h-11 w-11 items-center justify-center rounded-md border border-input bg-background text-sm hover:bg-accent">
                     <span class="dark:hidden" aria-hidden="true">🌙</span><span class="hidden dark:inline" aria-hidden="true">☀️</span>
                 </button>
-                <details data-mobile-menu class="relative md:hidden">
-                    <summary aria-label="Toggle navigation menu" class="list-none cursor-pointer inline-flex h-11 w-11 items-center justify-center rounded-md border border-input bg-background hover:bg-accent">☰</summary>
-                    <nav class="absolute right-0 mt-2 w-56 rounded-lg border border-border bg-card p-2 shadow-lg space-y-1 text-sm font-medium" aria-label="Mobile Navigation">
-                        {% include "partials/_nav_links.html" with nav_mode="mobile" %}
-                    </nav>
-                </details>
+                <button type="button" popovertarget="mobile-nav" aria-label="Toggle navigation menu" class="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-md border border-input bg-background hover:bg-accent">☰</button>
+                <nav id="mobile-nav" popover="auto" class="m-0 ml-auto mt-16 mr-4 w-56 rounded-lg border border-border bg-card p-2 text-card-foreground shadow-lg space-y-1 text-sm font-medium" aria-label="Mobile Navigation">
+                    {% include "partials/_nav_links.html" with section="mobile" link_cls="block rounded-md px-3 py-2 hover:bg-accent" %}
+                </nav>
             </div>
         </div>
     </header>

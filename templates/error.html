@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ error_code }} {{ error_heading }} - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-md px-4 py-20">
+    <c-card class="p-8 text-center space-y-5">
+        <p class="text-4xl font-bold tracking-tight text-destructive">{{ error_code }}</p>
+        <h1 class="text-2xl font-bold tracking-tight">{{ error_heading }}</h1>
+        <p class="text-sm text-muted-foreground">{{ error_summary }}</p>
+        <div class="pt-2 flex flex-col sm:flex-row gap-3">
+            <a href="{% url 'home' %}" class="btn-secondary flex-1">Home</a>
+            <a href="{% url 'events-list' %}" class="btn-primary flex-1">Explore Events</a>
+        </div>
+    </c-card>
+</div>
+{% endblock %}
