@@ -117,15 +117,6 @@ class EventQuerySet(models.QuerySet["Event"]):
             | Q(category__name__icontains=clean)
         )
 
-    def filtered(
-        self, *, search: str = "", category_id: str = "", date_filter: str = ""
-    ) -> EventQuerySet:
-        qs = self.search(search)
-        if category_id.isdigit():
-            qs = qs.filter(category_id=int(category_id))
-        date_scopes = {"upcoming": qs.upcoming, "past": qs.past, "today": qs.today}
-        return date_scopes[date_filter]() if date_filter in date_scopes else qs
-
     def aggregate_stats(self) -> dict[str, int | Decimal]:
         result = self.aggregate(
             total_events=Count("id"),

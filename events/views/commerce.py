@@ -17,7 +17,7 @@ from django_ratelimit.decorators import ratelimit
 from events.models import Event
 from events.permissions import RoleService
 from events.services import AttendanceService, PaidEventRSVPNotAllowedError, PaymentService
-from events.views.mixins import HtmxRequestMixin, rate_setting
+from events.views.mixins import rate_setting
 
 
 class CheckoutView(LoginRequiredMixin, DetailView[Event]):
@@ -49,22 +49,23 @@ class CheckoutView(LoginRequiredMixin, DetailView[Event]):
     ratelimit(key="user_or_ip", rate=rate_setting("RATELIMIT_RSVP"), method="POST", block=True),
     name="post",
 )
-class RSVPToggleView(LoginRequiredMixin, HtmxRequestMixin, View):
-    """Toggle attendance for free published upcoming events with HTMX OOB updates."""
+class RSVPToggleView(LoginRequiredMixin, View):
+    """Toggle attendance for free upcoming published events with HTMX OOB updates."""
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
         event = get_object_or_404(Event, pk=pk, status=Event.Status.PUBLISHED)
+        is_htmx = bool(getattr(request, "htmx", False))
         try:
             result = AttendanceService().toggle_free_rsvp(
                 RoleService.require_user(request.user), event
             )
         except PaidEventRSVPNotAllowedError as exc:
-            if self.is_htmx():
+            if is_htmx:
                 return HttpResponse(str(exc), status=400)
             messages.error(request, str(exc))
             return redirect("events-detail", pk=event.pk)
 
-        if self.is_htmx():
+        if is_htmx:
             return render(
                 request,
                 "partials/_rsvp_button.html",
@@ -75,7 +76,6 @@ class RSVPToggleView(LoginRequiredMixin, HtmxRequestMixin, View):
                     "toast_message": result.message,
                 },
             )
-
         messages.success(request, result.message)
         return redirect("events-detail", pk=event.pk)
 
@@ -85,7 +85,7 @@ class RSVPToggleView(LoginRequiredMixin, HtmxRequestMixin, View):
     name="post",
 )
 class InitiatePaymentView(LoginRequiredMixin, View):
-    """Initiate an SSLCommerz payment session for a paid published upcoming event."""
+    """Initiate an SSLCommerz payment session for a paid upcoming published event."""
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
         event = get_object_or_404(Event, pk=pk, status=Event.Status.PUBLISHED)
@@ -100,7 +100,7 @@ class InitiatePaymentView(LoginRequiredMixin, View):
 
 @method_decorator(csrf_exempt, name="dispatch")
 class PaymentSuccessView(View):
-    """Handle SSLCommerz success callback (GET redirect or POST callback)."""
+    """Handle SSLCommerz success callback (GET or POST)."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
         return self._handle(request, request.GET)
@@ -108,7 +108,8 @@ class PaymentSuccessView(View):
     def post(self, request: HttpRequest) -> HttpResponse:
         return self._handle(request, request.POST)
 
-    def _handle(self, request: HttpRequest, payload: Any) -> HttpResponse:
+    @staticmethod
+    def _handle(request: HttpRequest, payload: Any) -> HttpResponse:
         result = PaymentService().validate_callback(payload)
         if result.success and result.event is not None:
             messages.success(request, f"Ticket confirmed for {result.event.name}.")
@@ -127,7 +128,8 @@ class PaymentFailView(View):
     def post(self, request: HttpRequest) -> HttpResponse:
         return self._handle(request, request.POST)
 
-    def _handle(self, request: HttpRequest, payload: Any) -> HttpResponse:
+    @staticmethod
+    def _handle(request: HttpRequest, payload: Any) -> HttpResponse:
         actor = RoleService.require_user(request.user) if request.user.is_authenticated else None
         PaymentService().mark_failed(payload, actor=actor)
         messages.error(request, "Payment was not completed.")
@@ -146,6 +148,6 @@ class PaymentIPNView(View):
 
     def post(self, request: HttpRequest) -> HttpResponse:
         result = PaymentService().validate_callback(request.POST, require_ipn_signature=True)
-        if result.success:
-            return HttpResponse("IPN Processed", status=200)
-        return HttpResponse("IPN Invalid", status=400)
+        return HttpResponse("IPN Processed", status=200) if result.success else HttpResponse(
+            "IPN Invalid", status=400
+        )

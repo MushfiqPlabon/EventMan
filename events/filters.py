@@ -1,4 +1,4 @@
-"""Declarative django-filter FilterSets for EventMan."""
+"""Declarative django-filter FilterSet for EventMan."""
 
 from __future__ import annotations
 
@@ -25,19 +25,13 @@ class EventFilterSet(django_filters.FilterSet):  # type: ignore[misc]
         ),
     )
     category = django_filters.ModelChoiceFilter(
-        queryset=Category.objects.all(),
-        empty_label="All Categories",
-        label="Category",
+        queryset=Category.objects.all(), empty_label="All Categories", label="Category"
     )
     date_filter = django_filters.ChoiceFilter(
         method="filter_date_scope",
         label="Schedule",
         empty_label="All Dates",
-        choices=(
-            ("upcoming", "Upcoming"),
-            ("today", "Today"),
-            ("past", "Past"),
-        ),
+        choices=(("upcoming", "Upcoming"), ("today", "Today"), ("past", "Past")),
     )
 
     class Meta:
@@ -45,21 +39,12 @@ class EventFilterSet(django_filters.FilterSet):  # type: ignore[misc]
         fields: ClassVar[tuple[str, ...]] = ("search", "category", "date_filter")
 
     @staticmethod
-    def filter_search(
-        queryset: QuerySet[Event],
-        name: str,  # noqa: ARG004
-        value: str,
-    ) -> QuerySet[Event]:
-        if isinstance(queryset, EventQuerySet):
-            return queryset.search(value)
-        return queryset
+    def filter_search(queryset: QuerySet[Event], name: str, value: str) -> QuerySet[Event]:  # noqa: ARG004
+        return queryset.search(value) if isinstance(queryset, EventQuerySet) else queryset
 
     @staticmethod
-    def filter_date_scope(
-        queryset: QuerySet[Event],
-        name: str,  # noqa: ARG004
-        value: str,
-    ) -> QuerySet[Event]:
-        if isinstance(queryset, EventQuerySet):
-            return queryset.filtered(date_filter=value)
-        return queryset
+    def filter_date_scope(queryset: QuerySet[Event], name: str, value: str) -> QuerySet[Event]:  # noqa: ARG004
+        if not isinstance(queryset, EventQuerySet):
+            return queryset
+        scopes = {"upcoming": queryset.upcoming, "past": queryset.past, "today": queryset.today}
+        return scopes[value]() if value in scopes else queryset

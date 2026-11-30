@@ -19,6 +19,7 @@ dependencies = [
     "django-tables2>=2.7.0",
     "django-cotton>=2.0.0",
     "django-ratelimit>=4.1.0",
+    "django-health-check>=4.0.0",
 ]
 
 [dependency-groups]
@@ -78,5 +79,6 @@ module = [
     "django_cotton.*",
     "django_ratelimit.*",
     "django_filters.*",
+    "health_check.*",
 ]
 ignore_missing_imports = true

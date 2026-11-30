@@ -46,14 +46,33 @@ class EventCRUDView(ManagedCRUDView):
         return base
 
     def get_template_names(self) -> list[str]:
-        if self.role == Role.LIST and self.is_htmx():
+        if self.role == Role.LIST and getattr(self.request, "htmx", False):
             return ["events/event_list.html#event_grid"]
         return super().get_template_names()
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = cast(dict[str, Any], super().get_context_data(**kwargs))
         if self.role == Role.DETAIL:
-            context.update(self._detail_context(cast(Event, self.object)))
+            event = cast(Event, self.object)
+            user = self.request.user
+            limit = int(settings.RECENT_PARTICIPANTS_LIMIT)
+            count = event.participants.count()
+            recent = list(
+                event.participants.only("id", "username", "first_name", "last_name").order_by("id")[
+                    :limit
+                ]
+            )
+            context.update(
+                {
+                    "view_count": AnalyticsService.record_and_get_event_views(event.pk),
+                    "participant_count": count,
+                    "recent_participants": recent,
+                    "extra_participants_count": max(count - len(recent), 0),
+                    "is_attending": user.is_authenticated
+                    and event.participants.filter(pk=user.pk).exists(),
+                    "can_manage": RoleService.can_manage_object(user, event.organizer_id),
+                }
+            )
         elif self.role == Role.DELETE:
             event = cast(Event, self.object)
             context.update(
@@ -65,28 +84,9 @@ class EventCRUDView(ManagedCRUDView):
             )
         return context
 
-    def _detail_context(self, event: Event) -> dict[str, Any]:
-        user = self.request.user
-        limit = int(settings.RECENT_PARTICIPANTS_LIMIT)
-        participant_count = event.participants.count()
-        recent_participants = list(
-            event.participants.only("id", "username", "first_name", "last_name").order_by("id")[
-                :limit
-            ]
-        )
-        is_attending = user.is_authenticated and event.participants.filter(pk=user.pk).exists()
-        return {
-            "view_count": AnalyticsService.record_and_get_event_views(event.pk),
-            "participant_count": participant_count,
-            "recent_participants": recent_participants,
-            "extra_participants_count": max(participant_count - len(recent_participants), 0),
-            "is_attending": is_attending,
-            "can_manage": RoleService.can_manage_object(user, event.organizer_id),
-        }
-
 
 class CategoryCRUDView(ManagedCRUDView):
-    """Public category listing with owner/admin-scoped create, update, and delete."""
+    """Public category listing with owner/admin-scoped mutations."""
 
     model = Category
     form_class = CategoryForm
@@ -108,8 +108,7 @@ class CategoryCRUDView(ManagedCRUDView):
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = cast(dict[str, Any], super().get_context_data(**kwargs))
-        user = self.request.user
-        context["can_create_categories"] = RoleService.is_organizer(user)
+        context["can_create_categories"] = RoleService.is_organizer(self.request.user)
         if self.role == Role.DELETE:
             category = cast(Category, self.object)
             context.update(

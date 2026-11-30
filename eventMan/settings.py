@@ -39,6 +39,7 @@ INSTALLED_APPS: list[str] = [
     "django_filters",
     "django_tables2",
     "django_cotton",
+    "health_check",
     "events",
 ]
 if DEBUG:

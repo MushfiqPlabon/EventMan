@@ -11,11 +11,9 @@ from django.contrib.auth import get_user_model
 
 from events.models import Event, Payment
 
-User = get_user_model()
-
 
 class CurrencyAmountColumn(tables.Column):  # type: ignore[misc]
-    """Format numeric amounts using the environment-configured currency symbol."""
+    """Format monetary values using the configured currency symbol."""
 
     @staticmethod
     def format_amount(value: Decimal) -> str:
@@ -30,9 +28,7 @@ class BasePaymentTable(tables.Table):  # type: ignore[misc]
 
     event = tables.LinkColumn("events-detail", args=(tables.A("event__pk"),))
     amount = CurrencyAmountColumn()
-    status = tables.TemplateColumn(
-        template_name="partials/_status_badge.html", orderable=False
-    )
+    status = tables.TemplateColumn(template_name="partials/_status_badge.html", orderable=False)
     created = tables.DateColumn(format="M d, Y", verbose_name="Date")
 
 
@@ -42,8 +38,7 @@ class AdminPaymentTable(BasePaymentTable):
     customer = tables.Column(accessor="user", verbose_name="Customer")
 
     def render_customer(self, value: object) -> str:
-        email = str(getattr(value, "email", "") or "")
-        return email or str(getattr(value, "username", ""))
+        return str(getattr(value, "email", "") or getattr(value, "username", ""))
 
     class Meta:
         model = Payment
@@ -74,17 +69,14 @@ class ParticipantPaymentTable(BasePaymentTable):
 
 
 class OrganizerEventTable(tables.Table):  # type: ignore[misc]
-    """Organizer event performance table with status badge and row actions."""
+    """Organizer event ledger with status badge and actions."""
 
     name = tables.LinkColumn("events-detail", args=(tables.A("pk"),))
     ticket_price = CurrencyAmountColumn(verbose_name="Price")
     revenue = CurrencyAmountColumn(verbose_name="Revenue")
-    status = tables.TemplateColumn(
-        template_name="partials/_status_badge.html", orderable=False
-    )
+    status = tables.TemplateColumn(template_name="partials/_status_badge.html", orderable=False)
     actions = tables.TemplateColumn(
-        template_name="partials/_organizer_event_actions.html",
-        orderable=False,
+        template_name="partials/_organizer_event_actions.html", orderable=False
     )
 
     def render_ticket_price(self, value: Decimal) -> str:
@@ -117,7 +109,7 @@ class ParticipantTable(tables.Table):  # type: ignore[misc]
     )
 
     class Meta:
-        model = User
+        model = get_user_model()
         fields: ClassVar[tuple[str, ...]] = (
             "username",
             "email",

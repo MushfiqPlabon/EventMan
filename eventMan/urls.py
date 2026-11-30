@@ -5,10 +5,10 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import URLPattern, URLResolver, include, path
 
-handler400 = "events.views.bad_request_view"
-handler403 = "events.views.permission_denied_view"
-handler404 = "events.views.page_not_found_view"
-handler500 = "events.views.server_error_view"
+handler400 = "events.views.errors.bad_request_view"
+handler403 = "events.views.errors.permission_denied_view"
+handler404 = "events.views.errors.page_not_found_view"
+handler500 = "events.views.errors.server_error_view"
 
 urlpatterns: list[URLPattern | URLResolver] = [
     path("admin/", admin.site.urls),

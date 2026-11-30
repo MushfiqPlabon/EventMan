@@ -39,11 +39,9 @@ class Command(BaseCommand):
         parser.add_argument("--allow-production", action="store_true")
         parser.add_argument("--skip-images", action="store_true")
 
-    def _download_image(self, seed: str, width: int, height: int) -> ContentFile[bytes] | None:
-        base_url = str(settings.DEMO_IMAGE_BASE_URL).rstrip("/")
-        url = f"{base_url}/{seed}/{width}/{height}"
+    def _download_image(self, seed: str, size: tuple[int, int]) -> ContentFile[bytes] | None:
+        url = f"{str(settings.DEMO_IMAGE_BASE_URL).rstrip('/')}/{seed}/{size[0]}/{size[1]}"
         if urlparse(url).scheme != "https":
-            self.stderr.write(self.style.WARNING(f"Skipped non-HTTPS image URL: {url}"))
             return None
         max_bytes = int(settings.MAX_REMOTE_DOWNLOAD_BYTES)
         timeout = int(settings.DEMO_IMAGE_TIMEOUT_SECONDS)
@@ -57,11 +55,11 @@ class Command(BaseCommand):
             self.stderr.write(self.style.WARNING(f"Image fetch skipped ({seed}): {exc}"))
             return None
 
-    def _attach_avatar(self, user: AuthUser, uname: str, *, skip_images: bool) -> None:
-        if skip_images or user.profile.profile_picture:
-            return
-        if img := self._download_image(uname, *_AVATAR_SIZE):
-            user.profile.profile_picture.save(f"{uname}.jpg", img, save=True)
+    def _attach_image(
+        self, field_file: Any, seed: str, size: tuple[int, int], *, skip_images: bool
+    ) -> None:
+        if not skip_images and not field_file and (img := self._download_image(seed, size)):
+            field_file.save(f"{seed.lower()}.jpg", img, save=True)
 
     def _seed_users(self, passwords: dict[str, str], *, skip_images: bool) -> dict[str, AuthUser]:
         domain = str(settings.DEMO_EMAIL_DOMAIN)
@@ -94,15 +92,11 @@ class Command(BaseCommand):
                 user.save()
                 if role is not None:
                     RoleService.assign_role(user, role)
-            self._attach_avatar(user, uname, skip_images=skip_images)
+            self._attach_image(
+                user.profile.profile_picture, uname, _AVATAR_SIZE, skip_images=skip_images
+            )
             users[uname] = user
         return users
-
-    def _attach_banner(self, event: Event, name: str, *, skip_images: bool) -> None:
-        if skip_images or event.image:
-            return
-        if img := self._download_image(name.replace(" ", "_"), *_BANNER_SIZE):
-            event.image.save(f"{name.lower().replace(' ', '_')}.jpg", img, save=True)
 
     def _seed_events(
         self, users: dict[str, AuthUser], cats: dict[str, Category], *, skip_images: bool
@@ -110,11 +104,10 @@ class Command(BaseCommand):
         today = timezone.localdate()
         paid_price = Decimal(settings.DEMO_PAID_EVENT_PRICE)
         events: dict[str, Event] = {}
-        specs = (
+        for name, cat, delta, price in (
             ("Future Tech Summit", cats["Conference"], 30, paid_price),
             ("Free Community Meetup", cats["Meetup"], 5, Decimal("0.00")),
-        )
-        for name, cat, delta, price in specs:
+        ):
             ev, created = Event.objects.get_or_create(
                 name=name,
                 defaults={
@@ -130,7 +123,9 @@ class Command(BaseCommand):
             )
             if created and ev.is_free:
                 ev.participants.add(users["participant"])
-            self._attach_banner(ev, name, skip_images=skip_images)
+            self._attach_image(
+                ev.image, name.replace(" ", "_"), _BANNER_SIZE, skip_images=skip_images
+            )
             events[name] = ev
         return events
 
@@ -140,9 +135,8 @@ class Command(BaseCommand):
                 "Refusing populate_demo_data when DEBUG=False without --allow-production."
             )
         passwords = {
-            "admin": settings.DEMO_ADMIN_PASSWORD,
-            "organizer": settings.DEMO_ORGANIZER_PASSWORD,
-            "participant": settings.DEMO_PARTICIPANT_PASSWORD,
+            k: getattr(settings, f"DEMO_{k.upper()}_PASSWORD")
+            for k in ("admin", "organizer", "participant")
         }
         if missing := [k for k, v in passwords.items() if not v]:
             raise CommandError(
@@ -155,10 +149,9 @@ class Command(BaseCommand):
             n: Category.objects.get_or_create(name=n, defaults={"owner": users["organizer"]})[0]
             for n in ("Conference", "Workshop", "Concert", "Meetup")
         }
-        events = self._seed_events(users, cats, skip_images=skip_images)
-        summit = events["Future Tech Summit"]
+        summit = self._seed_events(users, cats, skip_images=skip_images)["Future Tech Summit"]
         with transaction.atomic():
-            _, pay_created = Payment.objects.get_or_create(
+            _, created = Payment.objects.get_or_create(
                 user=users["participant"],
                 event=summit,
                 status=Payment.Status.VALID,
@@ -168,7 +161,7 @@ class Command(BaseCommand):
                     "transaction_id": f"demo_{uuid.uuid4().hex[:16]}",
                 },
             )
-            if pay_created:
+            if created:
                 Event.objects.filter(pk=summit.pk).update(tickets_sold=F("tickets_sold") + 1)
                 summit.participants.add(users["participant"])
         self.stdout.write(self.style.SUCCESS("Demo data populated successfully."))

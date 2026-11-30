@@ -1,4 +1,4 @@
-"""Public landing, contact inquiry, and health-check views."""
+"""Public landing and rate-limited contact inquiry views."""
 
 from __future__ import annotations
 
@@ -8,12 +8,11 @@ from typing import Any, ClassVar
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
-from django.db import DatabaseError, connection
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import HttpResponse
 from django.tasks.base import TaskResultStatus
 from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
-from django.views.generic import FormView, TemplateView, View
+from django.views.generic import FormView, TemplateView
 from django_ratelimit.decorators import ratelimit
 
 from events.forms import ContactForm
@@ -31,7 +30,7 @@ class HomeView(HtmxPartialMixin, TemplateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context["stats"] = AnalyticsService.homepage_stats()
-        if not self.is_htmx():
+        if not getattr(self.request, "htmx", False):
             limit = int(settings.FEATURED_EVENTS_LIMIT)
             context["featured_events"] = (
                 Event.objects.upcoming().select_related("category")[:limit]
@@ -67,24 +66,3 @@ class ContactView(SuccessMessageMixin[ContactForm], FormView[ContactForm]):
             messages.error(self.request, "Unable to deliver message at this time.")
             return self.form_invalid(form)
         return super().form_valid(form)
-
-
-class HealthCheckView(View):
-    """Health check endpoint verifying live database connectivity."""
-
-    def get(self, request: HttpRequest) -> JsonResponse:  # noqa: ARG002
-        try:
-            connection.ensure_connection()
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT 1")
-                cursor.fetchone()
-        except DatabaseError:
-            return JsonResponse({"status": "unhealthy"}, status=503)
-        return JsonResponse(
-            {
-                "status": "healthy",
-                "service": settings.SITE_NAME,
-                "environment": "development" if settings.DEBUG else "production",
-            },
-            status=200,
-        )
