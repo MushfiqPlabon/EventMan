@@ -1,35 +1,35 @@
 {% extends "base.html" %}
 
-{% block title %}{{ SITE_NAME }} — Event Management Platform{% endblock %}
+{% block title %}{{ SITE_NAME }} - Event Management Platform{% endblock %}
 
 {% block content %}
 <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 space-y-16">
     <section class="text-center py-8 sm:py-16">
-        <h1 class="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">Organize and Attend Events Without Friction</h1>
-        <p class="mx-auto mt-5 max-w-2xl text-base sm:text-lg text-muted-foreground">Publish events, coordinate free RSVPs, and process verified ticket sales from one unified platform.</p>
+        <h1 class="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">Event Publishing, Attendance Coordination, and Verified Ticketing</h1>
+        <p class="mx-auto mt-5 max-w-2xl text-base sm:text-lg text-muted-foreground">Manage event lifecycles, confirm free attendee registrations, and settle paid admissions within a unified, server-validated architecture.</p>
         <div class="mt-8 flex flex-wrap justify-center gap-4">
             <a href="{% url 'events-list' %}" class="btn-primary px-6">Browse Events</a>
-            {% if user.is_authenticated %}<a href="{% url 'dashboard_redirect' %}" class="btn-secondary px-6">Go to Dashboard</a>{% else %}<a href="{% url 'account_signup' %}" class="btn-secondary px-6">Create Account</a>{% endif %}
+            {% if user.is_authenticated %}<a href="{% url 'dashboard-redirect' %}" class="btn-secondary px-6">Access Dashboard</a>{% else %}<a href="{% url 'account_signup' %}" class="btn-secondary px-6">Create Account</a>{% endif %}
         </div>
     </section>
 
     <section>
         <div class="mb-6 flex items-center justify-between">
             <h2 class="text-2xl font-bold tracking-tight">Featured Upcoming Events</h2>
-            <a href="{% url 'events-list' %}" class="text-sm font-medium text-primary hover:underline">View all</a>
+            <a href="{% url 'events-list' %}" class="text-sm font-medium text-primary hover:underline">View All Events</a>
         </div>
         {% if featured_events %}
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {% for event in featured_events %}{% include "partials/_event_card.html" %}{% endfor %}
             </div>
         {% else %}
-            <c-card class="p-10 text-center text-sm text-muted-foreground">No upcoming published events yet. Check back soon or create your own event.</c-card>
+            <c-card class="p-10 text-center text-sm text-muted-foreground">No upcoming published events are currently scheduled.</c-card>
         {% endif %}
     </section>
 
     <section aria-label="Platform Statistics">
         {% partialdef live_stats inline %}
-        <div id="live-stats-panel" hx-get="{% url 'home' %}?partial=live_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" class="grid grid-cols-1 gap-6 md:grid-cols-3 text-center">
+        <div id="live-stats-panel" hx-get="{% url 'home' %}?partial=live_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="grid grid-cols-1 gap-6 md:grid-cols-3 text-center">
             <c-stat-card label="Published Events" :value="stats.total_events" />
             <c-stat-card label="Categories" :value="stats.total_categories" />
             <c-stat-card label="Tickets Sold" :value="stats.total_tickets_sold" />

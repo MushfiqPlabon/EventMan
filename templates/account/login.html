@@ -14,10 +14,10 @@
             {% csrf_token %}
             {% include "partials/_form_fields.html" %}
             {% if redirect_field_value %}<input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">{% endif %}
-            <div class="text-right text-xs"><a href="{% url 'account_reset_password' %}" class="text-muted-foreground hover:underline">Forgot password?</a></div>
+            <div class="text-right text-xs"><a href="{% url 'account_reset_password' %}" class="text-muted-foreground hover:underline">Reset password</a></div>
             <button type="submit" class="btn-primary w-full">{% trans "Sign In" %}</button>
         </form>
-        <p class="text-center text-sm text-muted-foreground">Don't have an account? <a class="font-semibold text-primary hover:underline" href="{% url 'account_signup' %}">Sign Up</a></p>
+        <p class="text-center text-sm text-muted-foreground">Do not have an account? <a class="font-semibold text-primary hover:underline" href="{% url 'account_signup' %}">Sign Up</a></p>
     </c-card>
 </div>
 {% endblock %}

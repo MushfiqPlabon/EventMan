@@ -1,9 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Privacy Policy - {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<c-page title="Privacy Policy" subtitle="How {{ SITE_NAME }} collects, processes, and safeguards personal information.">
-    <section class="space-y-2"><h2 class="text-base font-semibold">1. Data Collected</h2><p>We collect account registration details (username, email address, optional name, phone number, and profile biography), event registrations, and transaction references required to confirm attendance.</p></section>
-    <section class="space-y-2"><h2 class="text-base font-semibold">2. Purpose & Payment Processing</h2><p>Personal data is used solely to authenticate accounts, display organizer rosters for their own events, and deliver confirmation emails. Card and mobile banking credentials are processed directly by SSLCommerz and are never stored on {{ SITE_NAME }} servers.</p></section>
-    <section class="space-y-2"><h2 class="text-base font-semibold">3. Retention & Inquiries</h2><p>Users may update profile records at any time from their account settings or contact support via the <a href="{% url 'contact' %}" class="text-primary underline">Contact page</a> to request account assistance or data removal.</p></section>
+<c-page title="Privacy Policy" subtitle="Effective Date: {{ LEGAL_EFFECTIVE_DATE }}. Notice governing data collection, processing, and retention on {{ SITE_NAME }}.">
+    <section class="space-y-2">
+        <h2 class="text-base font-semibold">1. Personal Data Collected</h2>
+        <p>{{ SITE_NAME }} collects account registration identifiers (username, email address, selected role, optional full name, telephone number, profile image, and biography), event attendance records, and payment transaction references.</p>
+    </section>
+    <section class="space-y-2">
+        <h2 class="text-base font-semibold">2. Processing Purpose and Sub-Processors</h2>
+        <p>Collected data authenticates users, restricts event and category mutations to owners, generates organizer attendee directories for their managed events, and dispatches confirmation receipts. External sub-processors include SSLCommerz for payment settlement, the configured SMTP provider for email delivery, and Cloudinary for media hosting when enabled. Payment instrument credentials are collected directly by SSLCommerz and are not stored by {{ SITE_NAME }}.</p>
+    </section>
+    <section class="space-y-2">
+        <h2 class="text-base font-semibold">3. Cookies, Retention, and Data Requests</h2>
+        <p>The application sets strictly necessary HttpOnly session and CSRF protection cookies, along with optional client-side theme storage. Account data is retained while an account remains active. Users may modify profile records directly in account settings or contact the data controller at <a href="mailto:{{ CONTACT_EMAIL }}" class="text-primary underline">{{ CONTACT_EMAIL }}</a> or via the <a href="{% url 'contact' %}" class="text-primary underline">Contact page</a> to request record deletion.</p>
+    </section>
 </c-page>
 {% endblock %}

@@ -1,9 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Terms of Service - {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<c-page title="Terms of Service" subtitle="Governing terms for organizers and participants using {{ SITE_NAME }}.">
-    <section class="space-y-2"><h2 class="text-base font-semibold">1. Account Responsibilities</h2><p>Users must provide accurate registration information, maintain credential confidentiality, and select only the account role appropriate for their intended participation.</p></section>
-    <section class="space-y-2"><h2 class="text-base font-semibold">2. Organizer Obligations</h2><p>Organizers are solely responsible for event accuracy, schedule updates, lawful content, and fulfillment of admissions sold or reserved through the platform.</p></section>
-    <section class="space-y-2"><h2 class="text-base font-semibold">3. Ticket Purchases & Acceptable Use</h2><p>Paid admissions become valid only upon server-side confirmation from the payment gateway. Attempting to bypass payment controls, probe unauthorized endpoints, or disrupt service availability is strictly prohibited.</p></section>
+<c-page title="Terms of Service" subtitle="Effective Date: {{ LEGAL_EFFECTIVE_DATE }}. Binding conditions governing usage of {{ SITE_NAME }}.">
+    <section class="space-y-2">
+        <h2 class="text-base font-semibold">1. Account Eligibility and Governance</h2>
+        <p>Users shall supply accurate registration information, safeguard authentication credentials, and select only an account role matching authorized platform usage.</p>
+    </section>
+    <section class="space-y-2">
+        <h2 class="text-base font-semibold">2. Organizer Obligations and Cancellations</h2>
+        <p>Organizers bear sole responsibility for event schedule accuracy, admission pricing, lawful content, and fulfillment or direct refund resolution when a scheduled event is modified or cancelled.</p>
+    </section>
+    <section class="space-y-2">
+        <h2 class="text-base font-semibold">3. Paid Admissions and Acceptable Conduct</h2>
+        <p>Paid admissions become valid exclusively upon server-side confirmation from the payment gateway. Duplicate ticket purchases for the same user and event are prohibited. Attempting to circumvent authorization controls, inject malicious inputs, or exceed rate-limit thresholds constitutes a violation of these terms. Inquiries regarding these terms may be directed to <a href="mailto:{{ CONTACT_EMAIL }}" class="text-primary underline">{{ CONTACT_EMAIL }}</a>.</p>
+    </section>
 </c-page>
 {% endblock %}

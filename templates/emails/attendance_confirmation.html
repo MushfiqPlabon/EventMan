@@ -2,18 +2,18 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>{% if is_paid %}Ticket Confirmation{% else %}RSVP Confirmation{% endif %}</title>
+    <title>{% if is_paid %}Ticket Confirmation{% else %}Attendance Confirmation{% endif %}</title>
 </head>
 <body style="font-family: sans-serif; line-height: 1.6; color: #1e293b; max-width: 600px; margin: 24px auto; padding: 20px;">
     <h1 style="font-size: 20px; margin-bottom: 12px;">
-        {% if is_paid %}Ticket Confirmation{% else %}RSVP Confirmation{% endif %}
+        {% if is_paid %}Ticket Confirmation Receipt{% else %}Attendance Registration Confirmation{% endif %}
     </h1>
-    <p>Hello {{ user.first_name|default:user.username }},</p>
+    <p>Dear {{ user.first_name|default:user.username }},</p>
     <p>
         {% if is_paid %}
-            Your payment has been verified and your ticket is confirmed for:
+            Your ticket purchase has been verified and confirmed for the following event:
         {% else %}
-            Your RSVP is confirmed for:
+            Your free attendance registration has been confirmed for the following event:
         {% endif %}
     </p>
     <ul>
@@ -21,12 +21,17 @@
         <li><strong>Date:</strong> {{ event.date|date:"M d, Y" }}</li>
         <li><strong>Time:</strong> {{ event.time|time:"g:i A" }}</li>
         <li><strong>Location:</strong> {{ event.location }}</li>
+        {% if organizer_name %}<li><strong>Organizer:</strong> {{ organizer_name }}</li>{% endif %}
+        {% if is_paid %}
+            <li><strong>Amount Paid:</strong> {{ currency_symbol }}{{ event.ticket_price|floatformat:2 }} ({{ currency_code }})</li>
+            {% if transaction_id %}<li><strong>Transaction ID:</strong> {{ transaction_id }}</li>{% endif %}
+        {% endif %}
     </ul>
     <p>
         <a href="{{ event_url }}" style="display: inline-block; background: #0f172a; color: #ffffff; padding: 10px 16px; text-decoration: none; border-radius: 6px;">
             View Event Details
         </a>
     </p>
-    <p style="color: #64748b; font-size: 13px;">{{ site_name }}</p>
+    <p style="color: #64748b; font-size: 13px;">Support Contact: {{ support_email }} | {{ site_name }}</p>
 </body>
 </html>

@@ -1,12 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Features - {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<c-page title="Platform Features" subtitle="Core operational capabilities engineered for organizers and participants.">
+<c-page title="Platform Features" subtitle="Core operational capabilities designed for organizers, participants, and administrators.">
     <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        <section class="space-y-1.5"><h2 class="font-semibold text-base">Event Lifecycle Management</h2><p class="text-muted-foreground">Create, schedule, categorize, publish, update, or cancel events with full ownership isolation.</p></section>
-        <section class="space-y-1.5"><h2 class="font-semibold text-base">Free RSVP & Paid Ticketing</h2><p class="text-muted-foreground">Instant one-click RSVP for free events and SSLCommerz-verified checkout for paid admissions.</p></section>
-        <section class="space-y-1.5"><h2 class="font-semibold text-base">Live Filtering & Dashboards</h2><p class="text-muted-foreground">Real-time search, category, and schedule filters paired with role-specific performance metrics.</p></section>
-        <section class="space-y-1.5"><h2 class="font-semibold text-base">Automated Confirmations</h2><p class="text-muted-foreground">Immediate HTML and plain-text email receipts upon confirmed RSVP or verified ticket payment.</p></section>
+        <section class="space-y-1.5">
+            <h2 class="font-semibold text-base">Owner-Isolated Lifecycle Management</h2>
+            <p class="text-muted-foreground">Authorized organizers publish, update, categorize, and retire their own events and taxonomy entries under strict ownership enforcement.</p>
+        </section>
+        <section class="space-y-1.5">
+            <h2 class="font-semibold text-base">Free Registration and Verified Ticketing</h2>
+            <p class="text-muted-foreground">Atomic registration toggles govern free events, while paid admissions settle exclusively through server-validated payment gateway callbacks.</p>
+        </section>
+        <section class="space-y-1.5">
+            <h2 class="font-semibold text-base">Incremental Filtering and Role Dashboards</h2>
+            <p class="text-muted-foreground">Search, category, and schedule filters pair with sortable, paginated role dashboards synchronized via targeted partial updates.</p>
+        </section>
+        <section class="space-y-1.5">
+            <h2 class="font-semibold text-base">Asynchronous Notification Dispatch</h2>
+            <p class="text-muted-foreground">Confirmation receipts and support inquiries execute through background task queues after database transactions commit.</p>
+        </section>
     </div>
 </c-page>
 {% endblock %}

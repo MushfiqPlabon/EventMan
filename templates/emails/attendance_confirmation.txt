@@ -1,12 +1,16 @@
-Hello {{ user.first_name|default:user.username }},
+Dear {{ user.first_name|default:user.username }},
 
-{% if is_paid %}Your payment has been verified and your ticket is confirmed for:{% else %}Your RSVP is confirmed for:{% endif %}
+{% if is_paid %}Your ticket purchase has been verified and confirmed for the following event:{% else %}Your free attendance registration has been confirmed for the following event:{% endif %}
 
 Event: {{ event.name }}
 Date: {{ event.date|date:"M d, Y" }}
 Time: {{ event.time|time:"g:i A" }}
 Location: {{ event.location }}
-
-View event details: {{ event_url }}
+{% if organizer_name %}Organizer: {{ organizer_name }}
+{% endif %}{% if is_paid %}Amount Paid: {{ currency_symbol }}{{ event.ticket_price|floatformat:2 }} ({{ currency_code }})
+{% if transaction_id %}Transaction ID: {{ transaction_id }}
+{% endif %}{% endif %}
+Event Reference: {{ event_url }}
+Support Contact: {{ support_email }}
 
 {{ site_name }}

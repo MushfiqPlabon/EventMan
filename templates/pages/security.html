@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Security - {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<c-page title="Security Architecture" subtitle="Technical safeguards protecting accounts, role boundaries, and payment records.">
+<c-page title="Security Architecture" subtitle="Technical safeguards protecting accounts, ownership boundaries, and payment records.">
     <ul class="list-disc pl-5 space-y-3">
-        <li><strong>Strict Role-Based Access Control:</strong> All administrative, organizer, and ownership routes enforce server-side authorization and fail closed with HTTP 403 for unauthorized callers.</li>
-        <li><strong>Atomic Payment Verification:</strong> Ticket transactions use unique UUID identifiers, row-level database locks, server-side gateway validation, exact amount/currency matching, and idempotency guards.</li>
-        <li><strong>Transport & Browser Hardening:</strong> Production deployments enforce HTTPS, HSTS, HttpOnly session and CSRF cookies, frame denial, and nonce-scoped Content Security Policy headers.</li>
-        <li><strong>Credential & Secret Isolation:</strong> All cryptographic keys, payment credentials, and storage tokens are supplied strictly via environment configuration outside source control.</li>
+        <li><strong>Role and Ownership Authorization:</strong> Administrative routes, organizer dashboards, events, and categories enforce server-side authentication and owner verification, failing closed with HTTP 403 for unauthorized callers.</li>
+        <li><strong>Transactional Settlement Integrity:</strong> Paid admissions execute under row-level locking, database uniqueness and value constraints, off-lock gateway validation, IPN signature verification, and amount/currency equality checks.</li>
+        <li><strong>Abuse Mitigation and Transport Hardening:</strong> Critical write endpoints enforce request rate limits with HTTP 429 responses; production deployments enforce HTTPS, HSTS, HttpOnly session and CSRF cookies, frame denial, and strict Content Security Policy headers without inline styles.</li>
+        <li><strong>Externalized Configuration:</strong> Cryptographic keys, gateway credentials, cache endpoints, and storage tokens are supplied strictly through environment variables outside version control.</li>
     </ul>
 </c-page>
 {% endblock %}

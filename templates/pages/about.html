@@ -1,9 +1,15 @@
 {% extends "base.html" %}
 {% block title %}About Us - {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<c-page title="About {{ SITE_NAME }}" subtitle="Purpose-built infrastructure for reliable event publishing, attendance coordination, and ticket settlement.">
-    <section class="space-y-2"><h2 class="text-lg font-semibold">Mission</h2><p>{{ SITE_NAME }} enables independent organizers, academic institutions, and community hosts to coordinate in-person and virtual gatherings with predictable operational control and transparent attendee communication.</p></section>
-    <section class="space-y-2"><h2 class="text-lg font-semibold">Design Principles</h2><p>Every workflow is structured around rapid event discovery for attendees, isolated ownership boundaries for organizers, and verifiable transaction integrity for paid admissions.</p></section>
-    <div class="pt-2"><a href="{% url 'contact' %}" class="btn-primary">Contact Our Team</a></div>
+<c-page title="About {{ SITE_NAME }}" subtitle="Structured digital infrastructure for event administration, attendance verification, and ticket settlement.">
+    <section class="space-y-2">
+        <h2 class="text-lg font-semibold">Operational Mandate</h2>
+        <p>{{ SITE_NAME }} provides organizers, educational institutions, and community hosts with deterministic event publishing workflows, explicit role separation, and verifiable registration records.</p>
+    </section>
+    <section class="space-y-2">
+        <h2 class="text-lg font-semibold">Architectural Principles</h2>
+        <p>The platform separates public discovery, owner-scoped resource governance, and transactional commerce under server-side validation and database-enforced invariants.</p>
+    </section>
+    <div class="pt-2"><a href="{% url 'contact' %}" class="btn-primary">Contact Support</a></div>
 </c-page>
 {% endblock %}
