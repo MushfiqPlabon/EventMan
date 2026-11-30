@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from django.db import transaction
+
 from events.models import Event
 from events.services.notifications import NotificationService
 
@@ -13,7 +15,7 @@ if TYPE_CHECKING:
 
 
 class PaidEventRSVPNotAllowedError(ValueError):
-    """Raised when a user attempts a free RSVP toggle on a paid or non-published event."""
+    """Raised when RSVP is attempted on a paid, draft, cancelled, or past event."""
 
 
 @dataclass(frozen=True)
@@ -26,21 +28,34 @@ class RSVPResult:
 
 
 class AttendanceService:
-    """Encapsulates free-event RSVP rules and notification triggers."""
+    """Encapsulates atomic free-event RSVP rules and deferred notifications."""
 
     def __init__(self, notifier: NotificationService | None = None) -> None:
         self._notifier = notifier or NotificationService()
 
     def toggle_free_rsvp(self, user: User, event: Event) -> RSVPResult:
-        if event.status != Event.Status.PUBLISHED:
-            raise PaidEventRSVPNotAllowedError("RSVPs are only open for published events.")
-        if not event.is_free:
-            raise PaidEventRSVPNotAllowedError("Paid events require ticket checkout.")
+        with transaction.atomic():
+            locked = Event.objects.select_for_update().select_related("organizer").get(pk=event.pk)
+            if not locked.is_upcoming:
+                raise PaidEventRSVPNotAllowedError(
+                    "Attendance registration is only permitted for upcoming published events."
+                )
+            if not locked.is_free:
+                raise PaidEventRSVPNotAllowedError("Paid events require ticket checkout.")
 
-        if event.participants.filter(pk=user.pk).exists():
-            event.participants.remove(user)
-            return RSVPResult(False, event.participants.count(), "RSVP cancelled.")
+            if locked.participants.filter(pk=user.pk).exists():
+                locked.participants.remove(user)
+                return RSVPResult(
+                    False,
+                    locked.participants.count(),
+                    "Attendance registration cancelled.",
+                )
 
-        event.participants.add(user)
-        self._notifier.send_attendance_confirmation(user, event, is_paid=False)
-        return RSVPResult(True, event.participants.count(), "RSVP confirmed. See you at the event.")
+            locked.participants.add(user)
+            count = locked.participants.count()
+            transaction.on_commit(
+                lambda: self._notifier.enqueue_attendance_confirmation(
+                    user, locked, is_paid=False
+                )
+            )
+            return RSVPResult(True, count, "Attendance registration confirmed.")
