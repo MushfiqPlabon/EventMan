@@ -10,9 +10,9 @@ from unittest.mock import patch
 import pytest
 from allauth.account.models import EmailAddress
 from django.core import mail
-from django.db import DatabaseError
 from django.test import Client, override_settings
 from django.urls import reverse
+from health_check.exceptions import ServiceUnavailable
 from model_bakery import baker
 
 from events.models import Category, Event, Payment
@@ -45,10 +45,16 @@ def test_public_pages_render_cleanly(client: Client, url_name: str) -> None:
 
 
 @pytest.mark.django_db
-def test_health_check_returns_503_on_database_error(client: Client) -> None:
-    with patch("events.views.public.connection.ensure_connection", side_effect=DatabaseError("db")):
-        resp = client.get(reverse("health-check"))
-    assert resp.status_code == 503
+def test_health_check_reports_healthy_and_500_on_service_failure(client: Client) -> None:
+    ok_resp = client.get(f"{reverse('health-check')}?format=json")
+    assert ok_resp.status_code == 200
+
+    with patch(
+        "health_check.checks.Database.run",
+        side_effect=ServiceUnavailable("Database unavailable"),
+    ):
+        err_resp = client.get(f"{reverse('health-check')}?format=json")
+    assert err_resp.status_code == 500
 
 
 @pytest.mark.django_db

@@ -198,7 +198,7 @@ def test_organizer_participant_list_and_dashboard_redirect(
 def test_styled_error_views_and_allauth_layouts(client: Client, participant_user: User) -> None:
     from django.test import RequestFactory
 
-    from events.views import (
+    from events.views.errors import (
         bad_request_view,
         page_not_found_view,
         permission_denied_view,
@@ -216,7 +216,15 @@ def test_styled_error_views_and_allauth_layouts(client: Client, participant_user
         req.user = participant_user
         resp = handler(req)
         assert resp.status_code == code
-        assert "EventMan" in resp.content.decode()
+        body = resp.content.decode()
+        assert "EventMan" in body
+        assert str(code) in body
+
+    signup_resp = client.get(reverse("account_signup"))
+    assert signup_resp.status_code == 200
+    signup_html = signup_resp.content.decode()
+    assert 'id="darkModeToggle"' in signup_html
+    assert 'name="role"' in signup_html
 
     reset_resp = client.get(reverse("account_reset_password"))
     assert reset_resp.status_code == 200
@@ -226,3 +234,4 @@ def test_styled_error_views_and_allauth_layouts(client: Client, participant_user
     change_resp = client.get(reverse("account_change_password"))
     assert change_resp.status_code == 200
     assert 'id="darkModeToggle"' in change_resp.content.decode()
+    assert 'id="darkModeToggle"' in client.get(reverse("account_logout")).content.decode()

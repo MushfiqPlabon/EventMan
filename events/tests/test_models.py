@@ -119,11 +119,11 @@ def test_event_queryset_filters_and_sql_aggregation(organizer_user: User) -> Non
         status=Event.Status.DRAFT,
     )
 
-    assert list(Event.objects.published().filtered(search="Python")) == [e1]
-    assert list(Event.objects.published().filtered(category_id=str(music.pk))) == [e2]
-    assert e1 in list(Event.objects.published().filtered(date_filter="upcoming"))
-    assert list(Event.objects.published().filtered(date_filter="past")) == [e2]
-    assert len(list(Event.objects.published().filtered(date_filter="today"))) == 1
+    assert list(Event.objects.published().search("Python")) == [e1]
+    assert list(Event.objects.published().filter(category=music)) == [e2]
+    assert e1 in list(Event.objects.upcoming())
+    assert list(Event.objects.published().past()) == [e2]
+    assert len(list(Event.objects.today())) == 1
 
     stats = Event.objects.published().aggregate_stats()
     assert stats["total_events"] == 3
