@@ -1,0 +1,144 @@
+import { beforeEach, describe, expect, it } from "bun:test";
+import { Window } from "happy-dom";
+
+import {
+  EventManApp,
+  FormValidationController,
+  MobileMenuController,
+  OptimisticRsvpController,
+  ThemeController,
+  ToastManager,
+} from "./app";
+
+function createTestDocument(): { win: Window; doc: Document } {
+  const win = new Window({ url: "http://testserver/" });
+  const doc = win.document as unknown as Document;
+  doc.body.dataset.toastDuration = "2500";
+  doc.body.dataset.maxUploadBytes = "1024";
+  doc.body.innerHTML = `
+    <button id="darkModeToggle" type="button" aria-pressed="false"></button>
+    <details data-mobile-menu open>
+      <summary>Menu</summary>
+      <nav><a href="/events/">Events</a></nav>
+    </details>
+    <div id="outside-target">Outside</div>
+    <div id="toast-container"></div>
+    <button id="rsvp-btn" data-rsvp-btn data-attending="false" class="w-full btn-primary">RSVP for Free</button>
+    <span id="participant-count">4</span>
+    <form><input id="file-input" type="file" /></form>
+  `;
+  (globalThis as Record<string, unknown>).window = win;
+  return { win, doc };
+}
+
+describe("EventMan TypeScript Controllers", () => {
+  let win: Window;
+  let doc: Document;
+
+  beforeEach(() => {
+    ({ win, doc } = createTestDocument());
+  });
+
+  it("ThemeController toggles dark class, aria-pressed, and localStorage", () => {
+    const controller = new ThemeController(doc, win.localStorage as unknown as Storage);
+    controller.attach();
+
+    const toggle = doc.getElementById("darkModeToggle") as HTMLButtonElement;
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+
+    toggle.dispatchEvent(new win.Event("click") as unknown as Event);
+    expect(doc.documentElement.classList.contains("dark")).toBe(true);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(win.localStorage.getItem("theme")).toBe("dark");
+  });
+
+  it("ToastManager strips raw HTML errors and supports click dismissal", () => {
+    expect(ToastManager.extractErrorMessage("<h1>403 Forbidden</h1>")).toBe(
+      "Request failed. Please verify your input and try again."
+    );
+    expect(ToastManager.extractErrorMessage("  Paid events require checkout.  ")).toBe(
+      "Paid events require checkout."
+    );
+
+    const manager = new ToastManager(doc);
+    manager.attach();
+    expect(manager.durationMs).toBe(2500);
+
+    doc.body.dispatchEvent(
+      new win.CustomEvent("htmx:responseError", {
+        detail: { xhr: { responseText: "<html><body>Server Error</body></html>" } },
+      }) as unknown as Event
+    );
+
+    const container = doc.getElementById("toast-container") as HTMLElement;
+    expect(container.children.length).toBe(1);
+    expect(container.textContent).toContain("Request failed. Please verify your input and try again.");
+
+    const dismiss = container.querySelector("[data-dismiss-toast]") as HTMLButtonElement;
+    dismiss.dispatchEvent(new win.Event("click", { bubbles: true }) as unknown as Event);
+    expect(container.children.length).toBe(0);
+  });
+
+  it("MobileMenuController closes open menu on outside click and Escape", () => {
+    new MobileMenuController(doc).attach();
+    const menu = doc.querySelector("details[data-mobile-menu]") as HTMLDetailsElement;
+    expect(menu.open).toBe(true);
+
+    doc.getElementById("outside-target")?.dispatchEvent(
+      new win.Event("click", { bubbles: true }) as unknown as Event
+    );
+    expect(menu.open).toBe(false);
+
+    menu.open = true;
+    doc.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }) as unknown as Event);
+    expect(menu.open).toBe(false);
+  });
+
+  it("OptimisticRsvpController flips state immediately and rolls back on error", () => {
+    new OptimisticRsvpController(doc).attach();
+    const btn = doc.getElementById("rsvp-btn") as HTMLElement;
+    const count = doc.getElementById("participant-count") as HTMLElement;
+
+    doc.body.dispatchEvent(
+      new win.CustomEvent("htmx:beforeRequest", { detail: { elt: btn } }) as unknown as Event
+    );
+    expect(btn.dataset.attending).toBe("true");
+    expect(btn.textContent).toBe("Attending (Cancel RSVP)");
+    expect(btn.classList.contains("btn-secondary")).toBe(true);
+    expect(count.textContent).toBe("5");
+
+    doc.body.dispatchEvent(
+      new win.CustomEvent("htmx:responseError", { detail: { elt: btn } }) as unknown as Event
+    );
+    expect(btn.dataset.attending).toBe("false");
+    expect(btn.textContent).toBe("RSVP for Free");
+    expect(btn.classList.contains("btn-primary")).toBe(true);
+    expect(count.textContent).toBe("4");
+  });
+
+  it("FormValidationController validates uploaded file sizes against dataset limit", () => {
+    const validator = new FormValidationController(doc);
+    validator.attach();
+    expect(validator.maxUploadBytes).toBe(1024);
+
+    const input = doc.getElementById("file-input") as HTMLInputElement;
+    Object.defineProperty(input, "files", {
+      value: [{ size: 2048 }],
+      configurable: true,
+    });
+    input.dispatchEvent(new win.Event("change", { bubbles: true }) as unknown as Event);
+    expect(input.validationMessage).toContain("exceeds the maximum limit");
+
+    Object.defineProperty(input, "files", {
+      value: [{ size: 512 }],
+      configurable: true,
+    });
+    input.dispatchEvent(new win.Event("change", { bubbles: true }) as unknown as Event);
+    expect(input.validationMessage).toBe("");
+  });
+
+  it("EventManApp.bootstrap initializes all controllers without throwing", () => {
+    EventManApp.bootstrap(doc, win.localStorage as unknown as Storage);
+    expect(doc.getElementById("darkModeToggle")?.getAttribute("aria-pressed")).toBe("false");
+  });
+});

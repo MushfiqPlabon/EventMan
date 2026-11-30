@@ -29,7 +29,7 @@ def test_populate_demo_data_blocks_production_and_missing_passwords(settings: An
 
 
 @pytest.mark.django_db
-def test_populate_demo_data_creates_idempotent_records(settings: Any) -> None:
+def test_populate_demo_data_creates_idempotent_records_and_owners(settings: Any) -> None:
     settings.DEBUG = True
     settings.DEMO_ADMIN_PASSWORD = "Adm1n!DemoPassword"
     settings.DEMO_ORGANIZER_PASSWORD = "Org4nizer!DemoPassword"
@@ -39,6 +39,9 @@ def test_populate_demo_data_creates_idempotent_records(settings: Any) -> None:
     call_command("populate_demo_data", "--skip-images")
 
     assert User.objects.count() == 3
-    assert Category.objects.count() == 4
+    assert Category.objects.filter(owner__username="organizer").count() == 4
     assert Event.objects.count() == 2
     assert Payment.objects.filter(status=Payment.Status.VALID).count() == 1
+    summit = Event.objects.get(name="Future Tech Summit")
+    assert summit.tickets_sold == 1
+    assert summit.participants.filter(username="participant").exists()

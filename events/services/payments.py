@@ -180,6 +180,8 @@ class PaymentService:
     ) -> bool:
         try:
             has_sig = "verify_sign" in payload and "verify_key" in payload
+            if require_ipn_signature and not has_sig:
+                return False
             if require_ipn_signature or has_sig:
                 gateway.verify_ipn(dict(payload))
             validation = gateway.validate_transaction(val_id)

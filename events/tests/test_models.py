@@ -1,4 +1,4 @@
-"""Tests for domain models, query sets, validators, and user profile signal."""
+"""Tests for domain models, SQL constraints, validators, search, and profile provisioning."""
 
 from __future__ import annotations
 
@@ -10,26 +10,28 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from model_bakery import baker
 
-from events.models import Category, Event, Payment, Profile
+from events.models import Category, Event, MaxFileSizeValidator, Payment, Profile
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import User
 
 
 @pytest.mark.django_db
-def test_category_creation_and_uniqueness() -> None:
-    cat = baker.make(Category, name="Workshops")
+def test_category_creation_ownership_and_uniqueness(organizer_user: User) -> None:
+    cat = baker.make(Category, name="Workshops", owner=organizer_user)
     assert str(cat) == "Workshops"
+    assert cat.owner == organizer_user
     with pytest.raises(IntegrityError):
         Category.objects.create(name="Workshops")
 
 
 @pytest.mark.django_db
-def test_event_properties_and_price_validation(organizer_user: User) -> None:
+def test_event_properties_and_db_constraints(organizer_user: User) -> None:
     today = timezone.localdate()
     free_event = baker.make(
         Event,
@@ -53,6 +55,23 @@ def test_event_properties_and_price_validation(organizer_user: User) -> None:
     )
     with pytest.raises(ValidationError):
         bad_event.full_clean()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        bad_event.save()
+
+
+@pytest.mark.django_db
+def test_max_file_size_validator_enforces_env_limit(settings: Any) -> None:
+    settings.MAX_UPLOAD_IMAGE_BYTES = 8
+    validator = MaxFileSizeValidator()
+    assert validator == MaxFileSizeValidator()
+    validator(None)
+
+    small = SimpleUploadedFile("small.jpg", b"1234", content_type="image/jpeg")
+    validator(small)  # type: ignore[arg-type]
+
+    oversized = SimpleUploadedFile("large.jpg", b"1234567890", content_type="image/jpeg")
+    with pytest.raises(ValidationError, match="exceeds the maximum permitted limit"):
+        validator(oversized)  # type: ignore[arg-type]
 
 
 @pytest.mark.django_db
@@ -85,6 +104,14 @@ def test_event_queryset_filters_and_sql_aggregation(organizer_user: User) -> Non
     )
     baker.make(
         Event,
+        name="Today Townhall",
+        category=tech,
+        organizer=organizer_user,
+        date=today,
+        status=Event.Status.PUBLISHED,
+    )
+    baker.make(
+        Event,
         name="Hidden Draft",
         category=tech,
         organizer=organizer_user,
@@ -94,11 +121,12 @@ def test_event_queryset_filters_and_sql_aggregation(organizer_user: User) -> Non
 
     assert list(Event.objects.published().filtered(search="Python")) == [e1]
     assert list(Event.objects.published().filtered(category_id=str(music.pk))) == [e2]
-    assert list(Event.objects.published().filtered(date_filter="upcoming")) == [e1]
+    assert e1 in list(Event.objects.published().filtered(date_filter="upcoming"))
     assert list(Event.objects.published().filtered(date_filter="past")) == [e2]
+    assert len(list(Event.objects.published().filtered(date_filter="today"))) == 1
 
     stats = Event.objects.published().aggregate_stats()
-    assert stats["total_events"] == 2
+    assert stats["total_events"] == 3
     assert stats["total_tickets_sold"] == 5
     assert stats["total_revenue"] == Decimal("400.00")
 
@@ -112,18 +140,22 @@ def test_profile_created_once_and_not_resaved_on_login(
     user_model = get_user_model()
     user = user_model.objects.create_user(username="fresh_user", email="fresh@test.local")
     assert Profile.objects.filter(user=user).count() == 1
+    assert str(user.profile) == "fresh_user Profile"
 
     user.profile.bio = "Initial bio"
     user.profile.save()
 
-    # Saving User (e.g. updating last_login) must NOT trigger a secondary Profile UPDATE.
     user.first_name = "Updated"
     with django_assert_num_queries(1):
         user.save(update_fields=["first_name"])
 
 
 @pytest.mark.django_db
-def test_payment_defaults_and_str(participant_user: User, organizer_user: User) -> None:
+def test_payment_constraints_and_query_free_str(
+    participant_user: User,
+    organizer_user: User,
+    django_assert_num_queries: Callable[[int], AbstractContextManager[Any]],
+) -> None:
     event = baker.make(
         Event,
         name="Paid Conf",
@@ -137,6 +169,25 @@ def test_payment_defaults_and_str(participant_user: User, organizer_user: User) 
         event=event,
         amount=Decimal("250.00"),
         transaction_id="txn_test_001",
+        status=Payment.Status.VALID,
     )
-    assert payment.status == Payment.Status.PENDING
-    assert "txn_test_001" in str(payment)
+    fetched = Payment.objects.get(pk=payment.pk)
+    with django_assert_num_queries(0):
+        assert "txn_test_001" in str(fetched)
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Payment.objects.create(
+            user=participant_user,
+            event=event,
+            amount=Decimal("0.00"),
+            transaction_id="txn_zero_amount",
+        )
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Payment.objects.create(
+            user=participant_user,
+            event=event,
+            amount=Decimal("250.00"),
+            transaction_id="txn_duplicate_valid",
+            status=Payment.Status.VALID,
+        )

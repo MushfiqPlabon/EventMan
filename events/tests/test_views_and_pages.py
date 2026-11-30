@@ -1,14 +1,17 @@
-"""Tests for public routes, dashboards, HTMX partials, profile updates, and static pages."""
+"""Tests for public routes, dashboards, sorting, rate limiting, CSP, and profile updates."""
 
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from smtplib import SMTPException
+from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 from allauth.account.models import EmailAddress
 from django.core import mail
-from django.test import Client
+from django.db import DatabaseError
+from django.test import Client, override_settings
 from django.urls import reverse
 from model_bakery import baker
 
@@ -31,7 +34,7 @@ if TYPE_CHECKING:
         "security",
         "privacy",
         "terms",
-        "health_check",
+        "health-check",
         "account_login",
         "account_signup",
     ],
@@ -42,7 +45,14 @@ def test_public_pages_render_cleanly(client: Client, url_name: str) -> None:
 
 
 @pytest.mark.django_db
-def test_home_htmx_live_stats_retains_polling_attributes(
+def test_health_check_returns_503_on_database_error(client: Client) -> None:
+    with patch("events.views.public.connection.ensure_connection", side_effect=DatabaseError("db")):
+        resp = client.get(reverse("health-check"))
+    assert resp.status_code == 503
+
+
+@pytest.mark.django_db
+def test_home_htmx_live_stats_retains_polling_without_global_indicator(
     client: Client,
     organizer_user: User,
 ) -> None:
@@ -54,12 +64,12 @@ def test_home_htmx_live_stats_retains_polling_attributes(
     assert response.status_code == 200
     body = response.content.decode()
     assert 'id="live-stats-panel"' in body
-    assert 'hx-swap="outerHTML"' in body
+    assert 'hx-indicator="none"' in body
     assert "every " in body
 
 
 @pytest.mark.django_db
-def test_dashboards_render_full_and_htmx_partials(
+def test_dashboards_render_full_and_lazy_htmx_partials_preserving_sort(
     client: Client,
     admin_user: User,
     organizer_user: User,
@@ -83,28 +93,36 @@ def test_dashboards_render_full_and_htmx_partials(
     )
 
     client.force_login(admin_user)
-    admin_resp = client.get(reverse("admin_dashboard"))
+    admin_resp = client.get(reverse("admin-dashboard"))
     assert admin_resp.status_code == 200
     assert "txn_dash_1" in admin_resp.content.decode()
-    assert (
-        client.get(
-            f"{reverse('admin_dashboard')}?partial=admin_payments",
-            HTTP_HX_REQUEST="true",
-        ).status_code
-        == 200
+
+    sorted_payments = client.get(
+        f"{reverse('admin-dashboard')}?partial=admin_payments&sort=-amount",
+        HTTP_HX_REQUEST="true",
     )
+    assert sorted_payments.status_code == 200
+    assert "stats" not in (sorted_payments.context or {})
+    assert "sort=-amount" in sorted_payments.content.decode()
+
+    stats_only = client.get(
+        f"{reverse('admin-dashboard')}?partial=admin_stats",
+        HTTP_HX_REQUEST="true",
+    )
+    assert stats_only.status_code == 200
+    assert "payments_table" not in (stats_only.context or {})
 
     client.force_login(organizer_user)
-    org_resp = client.get(reverse("organizer_dashboard"))
+    org_resp = client.get(reverse("organizer-dashboard"))
     assert org_resp.status_code == 200
     assert "Edit" in org_resp.content.decode()
-    assert (
-        client.get(
-            f"{reverse('organizer_dashboard')}?partial=organizer_events",
-            HTTP_HX_REQUEST="true",
-        ).status_code
-        == 200
+    org_partial = client.get(
+        f"{reverse('organizer-dashboard')}?partial=organizer_events&sort=name",
+        HTTP_HX_REQUEST="true",
     )
+    assert org_partial.status_code == 200
+    assert "sort=name" in org_partial.content.decode()
+
     create_ev = client.post(
         reverse("events-create"),
         {
@@ -122,12 +140,12 @@ def test_dashboards_render_full_and_htmx_partials(
     assert "Neapolitan Conf" in create_ev.content.decode()
 
     client.force_login(participant_user)
-    part_resp = client.get(reverse("participant_dashboard"))
+    part_resp = client.get(reverse("participant-dashboard"))
     assert part_resp.status_code == 200
     assert "txn_dash_1" in part_resp.content.decode()
     assert (
         client.get(
-            f"{reverse('participant_dashboard')}?partial=participant_payments",
+            f"{reverse('participant-dashboard')}?partial=participant_payments",
             HTTP_HX_REQUEST="true",
         ).status_code
         == 200
@@ -135,21 +153,34 @@ def test_dashboards_render_full_and_htmx_partials(
 
 
 @pytest.mark.django_db
-def test_profile_update_syncs_allauth_email_and_password_change_page_loads(
+def test_profile_update_validates_duplicate_email_and_syncs_allauth(
     client: Client,
     participant_user: User,
+    organizer_user: User,
 ) -> None:
     client.force_login(participant_user)
     assert client.get(reverse("profile")).status_code == 200
-    assert client.get(reverse("account_change_password")).status_code == 200
+
+    dup_resp = client.post(
+        reverse("profile-update"),
+        {
+            "first_name": "Charlie",
+            "last_name": "Dup",
+            "email": organizer_user.email,
+            "phone_number": "01711111111",
+            "bio": "Dup test",
+        },
+    )
+    assert dup_resp.status_code == 200
+    assert "already registered" in dup_resp.content.decode()
 
     response = client.post(
-        reverse("profile_update"),
+        reverse("profile-update"),
         {
             "first_name": "Charlie",
             "last_name": "Updated",
             "email": "new-charlie@example.com",
-            "phone_number": "01711111111",
+            "phone_number": "+8801711111111",
             "bio": "Event enthusiast",
         },
         follow=True,
@@ -165,17 +196,42 @@ def test_profile_update_syncs_allauth_email_and_password_change_page_loads(
 
 
 @pytest.mark.django_db
-def test_contact_form_sends_email_and_category_crud(
+def test_contact_form_sanitizes_headers_handles_task_failure_and_category_owner(
     client: Client,
     organizer_user: User,
 ) -> None:
+    injected = client.post(
+        reverse("contact"),
+        {
+            "name": "Mallory\r\nBcc: victim@example.com",
+            "email": "mallory@example.com",
+            "subject": "Line\nBreak",
+            "message": "Header injection attempt",
+        },
+    )
+    assert injected.status_code == 200
+    assert len(mail.outbox) == 0
+
+    with patch("django.core.mail.EmailMessage.send", side_effect=SMTPException("SMTP down")):
+        smtp_fail = client.post(
+            reverse("contact"),
+            {
+                "name": "Ada Lovelace",
+                "email": "ada@example.com",
+                "subject": "Support",
+                "message": "Need help",
+            },
+        )
+    assert smtp_fail.status_code == 200
+    assert "Unable to deliver message at this time." in smtp_fail.content.decode()
+
     contact_resp = client.post(
         reverse("contact"),
         {
             "name": "Ada Lovelace",
             "email": "ada@example.com",
             "subject": "Partnership",
-            "message": "Interested in hosting an engineering conference.",
+            "message": "Interested in coordinating an engineering conference.",
         },
         follow=True,
     )
@@ -189,4 +245,70 @@ def test_contact_form_sends_email_and_category_crud(
         follow=True,
     )
     assert create_resp.status_code == 200
-    assert Category.objects.filter(name="Science").exists()
+    cat = Category.objects.get(name="Science")
+    assert cat.owner == organizer_user
+
+
+@pytest.mark.django_db
+def test_ratelimit_enforces_http_429_for_browser_and_htmx(
+    client: Client,
+    organizer_user: User,
+    participant_user: User,
+) -> None:
+    free_event = baker.make(
+        Event,
+        name="Rate Limited Night",
+        organizer=organizer_user,
+        ticket_price=Decimal("0.00"),
+        status=Event.Status.PUBLISHED,
+    )
+
+    with override_settings(RATELIMIT_ENABLE=True, RATELIMIT_CONTACT="1/m", RATELIMIT_RSVP="1/m"):
+        r1 = client.post(
+            reverse("contact"),
+            {
+                "name": "User One",
+                "email": "one@example.com",
+                "subject": "First",
+                "message": "Allowed message",
+            },
+        )
+        r2 = client.post(
+            reverse("contact"),
+            {
+                "name": "User Two",
+                "email": "two@example.com",
+                "subject": "Second",
+                "message": "Blocked message",
+            },
+        )
+        assert r1.status_code == 302
+        assert r2.status_code == 429
+        assert "Rate Limit Exceeded" in r2.content.decode()
+
+        client.force_login(participant_user)
+        h1 = client.post(
+            reverse("rsvp-toggle", kwargs={"pk": free_event.pk}),
+            HTTP_HX_REQUEST="true",
+        )
+        h2 = client.post(
+            reverse("rsvp-toggle", kwargs={"pk": free_event.pk}),
+            HTTP_HX_REQUEST="true",
+        )
+        assert h1.status_code == 200
+        assert h2.status_code == 429
+        assert "rate limit exceeded" in h2.content.decode().lower()
+
+
+@pytest.mark.django_db
+def test_production_csp_header_omits_unsafe_inline_style(client: Client, settings: Any) -> None:
+    from django.utils.csp import CSP
+
+    settings.SECURE_CSP = {
+        **settings.SECURE_CSP,
+        "style-src": [CSP.SELF],
+    }
+    response = client.get(reverse("home"))
+    csp_header = response.headers.get("Content-Security-Policy", "")
+    assert "style-src 'self'" in csp_header
+    assert "'unsafe-inline'" not in csp_header

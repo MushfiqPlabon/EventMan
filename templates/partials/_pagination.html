@@ -6,12 +6,12 @@
     <div class="flex items-center gap-2">
         {% if page_obj.has_previous %}
             <a href="{% querystring page=page_obj.previous_page_number partial=None %}"
-               {% if htmx_target %}hx-get="{% querystring page=page_obj.previous_page_number partial=htmx_partial %}" hx-target="{{ htmx_target }}" hx-swap="outerHTML" hx-indicator="#global-progress-bar"{% endif %}
+               {% if htmx_target %}hx-get="{% if htmx_partial %}{% querystring page=page_obj.previous_page_number partial=htmx_partial %}{% else %}{% querystring page=page_obj.previous_page_number partial=None %}{% endif %}" hx-target="{{ htmx_target }}" hx-swap="outerHTML" hx-indicator="#global-progress-bar"{% endif %}
                class="btn-secondary">Previous</a>
         {% endif %}
         {% if page_obj.has_next %}
             <a href="{% querystring page=page_obj.next_page_number partial=None %}"
-               {% if htmx_target %}hx-get="{% querystring page=page_obj.next_page_number partial=htmx_partial %}" hx-target="{{ htmx_target }}" hx-swap="outerHTML" hx-indicator="#global-progress-bar"{% endif %}
+               {% if htmx_target %}hx-get="{% if htmx_partial %}{% querystring page=page_obj.next_page_number partial=htmx_partial %}{% else %}{% querystring page=page_obj.next_page_number partial=None %}{% endif %}" hx-target="{{ htmx_target }}" hx-swap="outerHTML" hx-indicator="#global-progress-bar"{% endif %}
                class="btn-secondary">Next</a>
         {% endif %}
     </div>

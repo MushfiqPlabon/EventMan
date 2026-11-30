@@ -7,7 +7,7 @@ from smtplib import SMTPException
 from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
-from django.core.mail import BadHeaderError, EmailMessage, send_mail
+from django.core.mail import EmailMessage, send_mail
 from django.template.loader import render_to_string
 from django.urls import reverse
 
@@ -87,7 +87,7 @@ class NotificationService:
                 html_message=render_to_string("emails/attendance_confirmation.html", context),
                 fail_silently=False,
             )
-        except (OSError, SMTPException, BadHeaderError, NotificationDeliveryError):
+        except (OSError, SMTPException, ValueError, NotificationDeliveryError):
             logger.exception("Failed sending confirmation email to %s", recipient)
             return False
         return True
@@ -126,7 +126,7 @@ class NotificationService:
         )
         try:
             outbound.send(fail_silently=False)
-        except (OSError, SMTPException, BadHeaderError) as exc:
+        except (OSError, SMTPException, ValueError) as exc:
             logger.exception("Contact form delivery failed for %s", clean_email)
             raise NotificationDeliveryError("Unable to deliver message at this time.") from exc
         return True

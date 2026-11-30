@@ -11,23 +11,29 @@ import pytest
 from django.core.cache import cache
 from model_bakery import baker
 
-os.environ.setdefault("SECRET_KEY", secrets.token_urlsafe(32))
-os.environ.setdefault("DEBUG", "True")
+if TYPE_CHECKING:
+    from django.contrib.auth.models import User
+
+    from events.permissions import UserRole
+
+
+def _ensure_test_env() -> None:
+    os.environ.setdefault("SECRET_KEY", secrets.token_urlsafe(32))
+    os.environ.setdefault("DEBUG", "True")
+
+
+_ensure_test_env()
 
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_load_initial_conftests() -> None:
     """Populate ephemeral test env vars before pytest-django initializes Django."""
-    os.environ.setdefault("SECRET_KEY", secrets.token_urlsafe(32))
-    os.environ.setdefault("DEBUG", "True")
-
-if TYPE_CHECKING:
-    from django.contrib.auth.models import User
+    _ensure_test_env()
 
 
 @pytest.fixture(autouse=True)
 def _isolated_runtime(settings: Any, tmp_path: Any) -> Iterator[None]:
-    """Ensure every test uses isolated storage, memory cache, and locmem email."""
+    """Isolate storage, cache, tasks, rate limits, and email per test case."""
     settings.STORAGES = {
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
@@ -37,6 +43,11 @@ def _isolated_runtime(settings: Any, tmp_path: Any) -> Iterator[None]:
     settings.CACHES = {
         "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
     }
+    settings.TASKS = {
+        "default": {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"},
+    }
+    settings.RATELIMIT_ENABLE = False
+    settings.ACCOUNT_RATE_LIMITS = False
     settings.SECURE_SSL_REDIRECT = False
     settings.SITE_BASE_URL = "http://testserver"
     cache.clear()
@@ -44,63 +55,51 @@ def _isolated_runtime(settings: Any, tmp_path: Any) -> Iterator[None]:
     cache.clear()
 
 
-@pytest.fixture
-def admin_user(db: Any) -> User:
+def _make_user(
+    username: str,
+    email: str,
+    *,
+    is_admin: bool = False,
+    role: UserRole | None = None,
+) -> User:
     from django.contrib.auth import get_user_model
 
+    from events.permissions import RoleService
+
     user_model = get_user_model()
-    return baker.make(
+    user: User = baker.make(
         user_model,
-        username="admin_test",
-        email="admin@test.local",
-        is_staff=True,
-        is_superuser=True,
+        username=username,
+        email=email,
+        is_staff=is_admin,
+        is_superuser=is_admin,
     )
+    if role is not None:
+        RoleService.assign_role(user, role)
+    return user
+
+
+@pytest.fixture
+def admin_user(db: Any) -> User:
+    return _make_user("admin_test", "admin@test.local", is_admin=True)
 
 
 @pytest.fixture
 def organizer_user(db: Any) -> User:
-    from django.contrib.auth import get_user_model
+    from events.permissions import UserRole
 
-    from events.permissions import RoleService, UserRole
-
-    user_model = get_user_model()
-    user: User = baker.make(
-        user_model,
-        username="organizer_test",
-        email="organizer@test.local",
-    )
-    RoleService.assign_role(user, UserRole.ORGANIZER)
-    return user
+    return _make_user("organizer_test", "organizer@test.local", role=UserRole.ORGANIZER)
 
 
 @pytest.fixture
 def other_organizer_user(db: Any) -> User:
-    from django.contrib.auth import get_user_model
+    from events.permissions import UserRole
 
-    from events.permissions import RoleService, UserRole
-
-    user_model = get_user_model()
-    user: User = baker.make(
-        user_model,
-        username="other_organizer_test",
-        email="other@test.local",
-    )
-    RoleService.assign_role(user, UserRole.ORGANIZER)
-    return user
+    return _make_user("other_organizer_test", "other@test.local", role=UserRole.ORGANIZER)
 
 
 @pytest.fixture
 def participant_user(db: Any) -> User:
-    from django.contrib.auth import get_user_model
+    from events.permissions import UserRole
 
-    from events.permissions import RoleService, UserRole
-
-    user_model = get_user_model()
-    user: User = baker.make(
-        user_model,
-        username="participant_test",
-        email="participant@test.local",
-    )
-    RoleService.assign_role(user, UserRole.PARTICIPANT)
-    return user
+    return _make_user("participant_test", "participant@test.local", role=UserRole.PARTICIPANT)
