@@ -21,11 +21,14 @@ conftest.py
 .coverage
 coverage.xml
 
-# Local databases, git, editor, and scratch artifacts
+# Local databases, git, Docker, editor, and scratch artifacts
 db.sqlite3
 *.sqlite3
 .git/
 .gitignore
+Dockerfile
+docker-compose.yml
+.dockerignore
 .DS_Store
 Thumbs.db
 .vscode/

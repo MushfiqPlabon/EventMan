@@ -1,0 +1,82 @@
+x-django-app: &django-app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+    DEBUG: ${DEBUG:-False}
+    ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+    CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+    SITE_BASE_URL: ${SITE_BASE_URL:-http://localhost:8000}
+    DATABASE_URL: postgresql://${POSTGRES_USER:-eventman}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-eventman}
+    CACHE_URL: redis://redis:6379/1
+    SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-False}
+    USE_PROXY_SSL_HEADER: ${USE_PROXY_SSL_HEADER:-True}
+    GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+    GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+    GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-60}
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-eventman}
+      POSTGRES_USER: ${POSTGRES_USER:-eventman}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-eventman} -d $${POSTGRES_DB:-eventman}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    <<: *django-app
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    <<: *django-app
+    init: true
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    volumes:
+      - media_data:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  media_data:

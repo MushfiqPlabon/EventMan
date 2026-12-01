@@ -69,6 +69,24 @@ EventMan uses Vercel's native Django WSGI integration without deprecated `builds
   - Replace `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` → `EMAIL_URL`
   - Remove obsolete keys: `REDIS_TOKEN`, `CLOUDINARY_ENABLED`, `FORCE_WHITENOISE`, `JWT_ACCESS_TOKEN_LIFETIME_MINUTES`, `JWT_REFRESH_TOKEN_LIFETIME_DAYS`
 
+## Docker Deployment
+
+The repository provides a multi-stage, non-root `Dockerfile`, `.dockerignore`, and `docker-compose.yml` running `db` (`postgres:18-alpine`), `redis` (`redis:8-alpine`), one-shot `migrate`, and `web` (`gunicorn` on port `8000`).
+
+```bash
+cp .env.example .env
+# Set strong unique values for SECRET_KEY and POSTGRES_PASSWORD in .env
+
+docker compose up --build -d
+docker compose ps
+```
+
+Run administrative or demo management commands inside the running `web` container:
+
+```bash
+docker compose exec web python manage.py createsuperuser
+```
+
 ## Verification Gates
 
 ```bash

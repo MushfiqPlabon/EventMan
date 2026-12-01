@@ -1,0 +1,47 @@
+# Version control
+.git
+.gitignore
+
+# Secrets, local environment files & backups
+.env
+.env.*
+!.env.example
+cookies.txt
+*.backup
+
+# Python caches, environments & tests
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+coverage.xml
+conftest.py
+events/tests
+
+# Node / Bun tooling & generated/local storage artifacts
+node_modules
+.npm
+static/dist
+staticfiles
+media
+db.sqlite3
+*.sqlite3
+
+# Build/deploy & editor files
+vercel.json
+.vercelignore
+Dockerfile
+docker-compose.yml
+.dockerignore
+build.sh
+Readme.md
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+GEMINI.md
+QWEN.md
