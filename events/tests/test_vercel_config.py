@@ -87,3 +87,7 @@ def test_vercel_env_hardens_hosts_proxy_headers_pooling_and_mailers(
     assert loaded["SECURE_PROXY_SSL_HEADER"] == ("HTTP_X_FORWARDED_PROTO", "https")
     assert loaded["DATABASES"]["default"]["CONN_MAX_AGE"] == 0
     assert loaded["MAILERS"]["default"]["OPTIONS"]["use_tls"] is True
+    assert "ASGI_APPLICATION" not in loaded
+    assert not (Path(__file__).resolve().parents[2] / "eventMan" / "asgi.py").exists()
+    assert loaded["CACHES"]["default"]["OPTIONS"]["SOCKET_CONNECT_TIMEOUT"] == 2
+    assert loaded["CACHES"]["default"]["OPTIONS"]["SOCKET_TIMEOUT"] == 2

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
+from pathlib import Path
 from smtplib import SMTPException
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
@@ -318,3 +320,14 @@ def test_production_csp_header_omits_unsafe_inline_style(client: Client, setting
     csp_header = response.headers.get("Content-Security-Policy", "")
     assert "style-src 'self'" in csp_header
     assert "'unsafe-inline'" not in csp_header
+
+
+@pytest.mark.django_db
+def test_templates_have_no_emojis_and_signup_renders_valid_help_markup(client: Client) -> None:
+    emoji_re = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+    for tmpl in (Path(__file__).resolve().parents[2] / "templates").rglob("*.html"):
+        assert not emoji_re.search(tmpl.read_text(encoding="utf-8")), str(tmpl)
+
+    signup_html = client.get(reverse("account_signup")).content.decode()
+    assert '<p class="text-xs text-muted-foreground"><ul' not in signup_html
+    assert 'href="#main-content"' in signup_html

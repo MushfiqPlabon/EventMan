@@ -37,7 +37,7 @@
         {% endif %}
 
         {% if field.help_text %}
-            <p class="text-xs text-muted-foreground">{{ field.help_text|safe }}</p>
+            <div class="text-xs text-muted-foreground [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-0.5">{{ field.help_text|safe }}</div>
         {% endif %}
         {% for error in field.errors %}
             <p class="text-xs font-medium text-destructive">{{ error }}</p>

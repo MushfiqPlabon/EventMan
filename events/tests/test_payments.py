@@ -122,6 +122,7 @@ def test_payment_success_and_ipn_enforce_signature_and_idempotency(
             reverse("payment-success"),
             {"tran_id": payment.transaction_id, "val_id": "val_abc"},
         )
+        landing_resp = client.get(success_resp.headers["Location"])
         signed_ipn = client.post(
             reverse("payment-ipn"),
             {
@@ -132,7 +133,11 @@ def test_payment_success_and_ipn_enforce_signature_and_idempotency(
             },
         )
 
-    assert success_resp.status_code == 200
+    assert success_resp.status_code == 302
+    assert success_resp.headers["Location"] == f"{reverse('payment-success')}?event={paid_event.pk}"
+    assert landing_resp.status_code == 200
+    assert reverse("dashboard-redirect") in landing_resp.content.decode()
+    assert client.get(reverse("payment-success")).status_code == 302
     assert signed_ipn.status_code == 200
     assert signed_ipn.content.decode() == "IPN Processed"
 
@@ -249,14 +254,25 @@ def test_payment_fail_requires_owner_or_signature_and_never_overwrites_valid(
 
     # Another logged-in user cannot fail participant_user's payment either.
     client.force_login(organizer_user)
-    client.post(reverse("payment-fail"), {"tran_id": pending_payment.transaction_id})
+    other_fail = client.post(reverse("payment-fail"), {"tran_id": pending_payment.transaction_id})
+    assert other_fail.status_code == 302
+    assert client.get(other_fail.headers["Location"]).status_code == 200
     pending_payment.refresh_from_db()
     assert pending_payment.status == Payment.Status.PENDING
 
-    # Payment owner CAN mark their own pending payment as failed (never overwriting valid).
+    # Cross-site POST without session cookie redirects with tran_id; top-level GET with owner
+    # session marks their own pending payment FAILED (never overwriting valid).
+    anon_client = Client()
+    prg_fail = anon_client.post(
+        reverse("payment-fail"), {"tran_id": pending_payment.transaction_id}
+    )
+    assert prg_fail.status_code == 302
+    assert f"tran_id={pending_payment.transaction_id}" in prg_fail.headers["Location"]
+
     client.force_login(participant_user)
-    client.post(reverse("payment-fail"), {"tran_id": valid_payment.transaction_id})
-    client.post(reverse("payment-fail"), {"tran_id": pending_payment.transaction_id})
+    valid_fail = client.post(reverse("payment-fail"), {"tran_id": valid_payment.transaction_id})
+    assert valid_fail.status_code == 302
+    assert client.get(prg_fail.headers["Location"]).status_code == 200
     valid_payment.refresh_from_db()
     pending_payment.refresh_from_db()
     assert valid_payment.status == Payment.Status.VALID
