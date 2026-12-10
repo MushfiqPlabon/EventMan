@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -48,6 +49,19 @@ def test_vercelignore_keeps_frontend_sources() -> None:
         if line.strip() and not line.strip().startswith("#")
     }
     assert "static/src" not in ignored
+
+
+def test_vercel_build_pins_bun_version_matching_lockfile() -> None:
+    root = Path(__file__).resolve().parents[2]
+    pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    pkg = json.loads((root / "package.json").read_text(encoding="utf-8"))
+
+    vercel_cfg = pyproject["tool"]["vercel"]
+    assert vercel_cfg["entrypoint"] == "eventMan.wsgi:application"
+    build_cmd = vercel_cfg["scripts"]["build"]
+    assert "bunx bun@1.4.5 install --frozen-lockfile" in build_cmd
+    assert "rm -rf node_modules" in build_cmd
+    assert pkg["packageManager"] == "bun@1.4.5"
 
 
 def test_vercel_env_hardens_hosts_proxy_headers_pooling_and_mailers(

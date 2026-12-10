@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "EventMan - Event Management System",
   "private": true,
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "dev:css": "bunx @tailwindcss/cli -i ./static/src/input.css -o ./static/dist/output.css --watch",
     "build:css": "bunx @tailwindcss/cli -i ./static/src/input.css -o ./static/dist/output.css --minify",
