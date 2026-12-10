@@ -61,7 +61,7 @@ Configure `DEBUG=False`, a high-entropy `SECRET_KEY`, `DATABASE_URL`, `CACHE_URL
 
 EventMan uses Vercel's native Django WSGI integration without deprecated `builds`/`routes` blocks:
 
-- **Runtime & Entrypoint:** `.python-version` (`3.14`), `[tool.vercel]` (`entrypoint = "eventMan.wsgi:application"`) and `[tool.vercel.scripts]` build hook in `pyproject.toml`, `eventMan/wsgi.py` (`app = application`), `vercel.json` (`bun install --frozen-lockfile`), and `.vercelignore`.
+- **Runtime & Entrypoint:** `.python-version` (`3.14`), `[tool.vercel]` (`entrypoint = "eventMan.wsgi:application"`) and `[tool.vercel.scripts]` build hook in `pyproject.toml`, `eventMan/wsgi.py` (`app = application`), `vercel.json` (`"framework": "django"`), and `.vercelignore`.
 - **Required External Services (Read-Only Filesystem):** Provision managed PostgreSQL (`DATABASE_URL`), Redis (`CACHE_URL`), Cloudinary (`CLOUDINARY_URL`), SMTP (`EMAIL_URL`, e.g., `smtp+tls://...`), `SITE_BASE_URL`, and `DEBUG=False`. Leave `TASKS_BACKEND` at the default `ImmediateBackend` unless an external queue worker is deployed. When `VERCEL=1`, `settings.py` automatically registers `VERCEL_URL` / `VERCEL_PROJECT_PRODUCTION_URL` in `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`, enables `SECURE_PROXY_SSL_HEADER`, and defaults `DB_CONN_MAX_AGE` to `0`.
 - **Dashboard Env-Var Migration (`main` → current schema):**
   - Replace `REDIS_URL` → `CACHE_URL`

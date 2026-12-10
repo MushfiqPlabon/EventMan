@@ -41,7 +41,7 @@ package = false
 entrypoint = "eventMan.wsgi:application"
 
 [tool.vercel.scripts]
-build = "bun install --frozen-lockfile && bun run build && python manage.py collectstatic --noinput"
+build = "bun install --frozen-lockfile && bun run build"
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "eventMan.settings"

@@ -35,7 +35,19 @@ def test_vercel_json_is_valid_without_deprecated_keys() -> None:
     )
     assert "builds" not in vercel_config
     assert "routes" not in vercel_config
-    assert vercel_config["installCommand"] == "bun install --frozen-lockfile"
+    assert "installCommand" not in vercel_config
+    assert vercel_config["framework"] == "django"
+
+
+def test_vercelignore_keeps_frontend_sources() -> None:
+    ignored = {
+        line.strip().rstrip("/")
+        for line in (Path(__file__).resolve().parents[2] / ".vercelignore")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    }
+    assert "static/src" not in ignored
 
 
 def test_vercel_env_hardens_hosts_proxy_headers_pooling_and_mailers(
