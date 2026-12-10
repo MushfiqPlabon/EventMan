@@ -141,5 +141,10 @@ export class EventManApp {
 }
 
 if (typeof document !== "undefined" && typeof window !== "undefined") {
-  document.addEventListener("DOMContentLoaded", () => EventManApp.bootstrap(document, window.localStorage));
+  const boot = (): void => EventManApp.bootstrap(document, window.localStorage);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
+  } else {
+    boot();
+  }
 }

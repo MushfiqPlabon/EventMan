@@ -112,4 +112,26 @@ describe("EventMan TypeScript Controllers", () => {
     EventManApp.bootstrap(doc, win.localStorage as unknown as Storage);
     expect(doc.getElementById("darkModeToggle")?.getAttribute("aria-pressed")).toBe("false");
   });
+
+  it("build:ts emits a classic IIFE script that toggles dark mode without module export errors", async () => {
+    const pkg = (await Bun.file("package.json").json()) as { scripts: Record<string, string> };
+    expect(pkg.scripts["build:ts"]).toContain("--format iife");
+
+    const built = await Bun.build({
+      entrypoints: ["./static/src/ts/app.ts"],
+      target: "browser",
+      format: "iife",
+      minify: true,
+    });
+    expect(built.success).toBe(true);
+    const code = await built.outputs[0]!.text();
+    expect(code).not.toMatch(/\bexport\s*\{/);
+
+    new Function("window", "document", code)(win, doc);
+    const toggle = doc.getElementById("darkModeToggle") as HTMLButtonElement;
+    toggle.dispatchEvent(new win.Event("click") as unknown as Event);
+    expect(doc.documentElement.classList.contains("dark")).toBe(true);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(win.localStorage.getItem("theme")).toBe("dark");
+  });
 });

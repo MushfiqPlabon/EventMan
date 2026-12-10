@@ -7,7 +7,7 @@
   "scripts": {
     "dev:css": "bunx @tailwindcss/cli -i ./static/src/input.css -o ./static/dist/output.css --watch",
     "build:css": "bunx @tailwindcss/cli -i ./static/src/input.css -o ./static/dist/output.css --minify",
-    "build:ts": "bun build ./static/src/ts/app.ts --outfile ./static/dist/app.js --target browser --minify",
+    "build:ts": "bun build ./static/src/ts/app.ts --outfile ./static/dist/app.js --target browser --format iife --minify",
     "typecheck": "bunx tsc --noEmit",
     "test": "bun test",
     "build": "bun run typecheck && bun run build:css && bun run build:ts"
