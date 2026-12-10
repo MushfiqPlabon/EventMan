@@ -140,4 +140,8 @@ class ParticipantListView(OrganizerRequiredMixin, SingleTableView):  # type: ign
         qs = User.objects.filter(events_joined__isnull=False).prefetch_related("groups")
         if not RoleService.is_admin(user):
             qs = qs.filter(events_joined__organizer=user)
-        return qs.distinct().annotate(event_count=Count("events_joined")).order_by("-event_count")
+        return (
+            qs.distinct()
+            .annotate(event_count=Count("events_joined", distinct=True))
+            .order_by("-event_count")
+        )

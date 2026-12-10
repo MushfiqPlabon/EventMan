@@ -82,7 +82,6 @@ MIDDLEWARE: list[str] = [
 
 ROOT_URLCONF = "eventMan.urls"
 WSGI_APPLICATION = "eventMan.wsgi.application"
-ASGI_APPLICATION = "eventMan.asgi.application"
 
 TEMPLATES: list[dict[str, Any]] = [
     {
@@ -113,9 +112,14 @@ if DATABASES["default"].get("ENGINE") == "django.db.backends.postgresql":
         DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"
 
 CACHE_URL: str = env.str("CACHE_URL", default="")
+CACHE_SOCKET_TIMEOUT_SECONDS: int = env.int("CACHE_SOCKET_TIMEOUT_SECONDS", default=2)
 CACHES: dict[str, dict[str, Any]] = {
     "default": env.cache("CACHE_URL", default="locmemcache://"),
 }
+if CACHES["default"].get("BACKEND") == "django_redis.cache.RedisCache":
+    redis_options = CACHES["default"].setdefault("OPTIONS", {})
+    redis_options.setdefault("SOCKET_CONNECT_TIMEOUT", CACHE_SOCKET_TIMEOUT_SECONDS)
+    redis_options.setdefault("SOCKET_TIMEOUT", CACHE_SOCKET_TIMEOUT_SECONDS)
 
 TASKS_BACKEND: str = env.str(
     "TASKS_BACKEND", default="django.tasks.backends.immediate.ImmediateBackend"
@@ -245,6 +249,7 @@ PARTICIPANTS_PER_PAGE: int = env.int("PARTICIPANTS_PER_PAGE", default=25)
 FEATURED_EVENTS_LIMIT: int = env.int("FEATURED_EVENTS_LIMIT", default=6)
 RECENT_PARTICIPANTS_LIMIT: int = env.int("RECENT_PARTICIPANTS_LIMIT", default=5)
 TOAST_DURATION_MS: int = env.int("TOAST_DURATION_MS", default=4000)
+PHONE_PLACEHOLDER: str = env.str("PHONE_PLACEHOLDER", default="+1 555-0100")
 
 SSLCOMMERZ_STORE_ID: str = env.str("SSLCOMMERZ_STORE_ID", default="")
 SSLCOMMERZ_STORE_PASS: str = env.str("SSLCOMMERZ_STORE_PASS", default="")

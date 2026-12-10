@@ -107,15 +107,18 @@ class EventQuerySet(models.QuerySet["Event"]):
         clean = term.strip()
         if not clean:
             return self
-        if connection.vendor == "postgresql":
-            vector = SearchVector("name", "description", "location", "category__name")
-            return self.annotate(_search_vec=vector).filter(_search_vec=SearchQuery(clean))
-        return self.filter(
+        substr = (
             Q(name__icontains=clean)
             | Q(description__icontains=clean)
             | Q(location__icontains=clean)
             | Q(category__name__icontains=clean)
         )
+        if connection.vendor == "postgresql":
+            vector = SearchVector("name", "description", "location", "category__name")
+            return self.annotate(_search_vec=vector).filter(
+                Q(_search_vec=SearchQuery(clean)) | substr
+            )
+        return self.filter(substr)
 
     def aggregate_stats(self) -> dict[str, int | Decimal]:
         result = self.aggregate(

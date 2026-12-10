@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 from allauth.account.forms import SignupForm
 from allauth.account.models import EmailAddress
 from django import forms
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.validators import RegexValidator
 from django.db import models, transaction
@@ -107,7 +108,6 @@ class ProfileForm(forms.ModelForm[Profile]):
                 attrs={
                     "type": "tel",
                     "pattern": r"[+\d\s\-()]{7,20}",
-                    "placeholder": "+8801700000000",
                 }
             ),
         }
@@ -115,6 +115,7 @@ class ProfileForm(forms.ModelForm[Profile]):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.fields["phone_number"].validators.append(_PHONE_VALIDATOR)
+        self.fields["phone_number"].widget.attrs["placeholder"] = settings.PHONE_PLACEHOLDER
         if self.instance.pk and self.instance.user_id:
             self.fields["first_name"].initial = self.instance.user.first_name
             self.fields["last_name"].initial = self.instance.user.last_name

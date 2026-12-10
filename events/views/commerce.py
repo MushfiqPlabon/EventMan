@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import DetailView, View
@@ -100,40 +102,62 @@ class InitiatePaymentView(LoginRequiredMixin, View):
 
 @method_decorator(csrf_exempt, name="dispatch")
 class PaymentSuccessView(View):
-    """Handle SSLCommerz success callback (GET or POST)."""
-
-    def get(self, request: HttpRequest) -> HttpResponse:
-        return self._handle(request, request.GET)
-
-    def post(self, request: HttpRequest) -> HttpResponse:
-        return self._handle(request, request.POST)
+    """Handle SSLCommerz success callback (GET or PRG-safe POST)."""
 
     @staticmethod
-    def _handle(request: HttpRequest, payload: Any) -> HttpResponse:
+    def _validate_event(request: HttpRequest, payload: Any) -> Event | None:
         result = PaymentService().validate_callback(payload)
         if result.success and result.event is not None:
             messages.success(request, f"Ticket confirmed for {result.event.name}.")
-            return render(request, "payment_success.html", {"event": result.event})
+            return result.event
         messages.error(request, result.error or "Payment verification failed.")
+        return None
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        if "tran_id" in request.GET or "val_id" in request.GET:
+            event = self._validate_event(request, request.GET)
+            if event is not None:
+                return render(request, "payment_success.html", {"event": event})
+            return redirect("events-list")
+        event_id = str(request.GET.get("event", "")).strip()
+        event = (
+            Event.objects.published().filter(pk=int(event_id)).first()
+            if event_id.isdigit()
+            else None
+        )
+        if event is not None:
+            return render(request, "payment_success.html", {"event": event})
+        messages.error(request, "Payment confirmation unavailable.")
         return redirect("events-list")
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        event = self._validate_event(request, request.POST)
+        if event is None:
+            return redirect("events-list")
+        query = urlencode({"event": event.pk})
+        return redirect(f"{reverse('payment-success')}?{query}")
 
 
 @method_decorator(csrf_exempt, name="dispatch")
 class PaymentFailView(View):
-    """Handle SSLCommerz failure or cancellation callback safely."""
+    """Handle SSLCommerz failure or cancellation callbacks safely via PRG."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        return self._handle(request, request.GET)
-
-    def post(self, request: HttpRequest) -> HttpResponse:
-        return self._handle(request, request.POST)
-
-    @staticmethod
-    def _handle(request: HttpRequest, payload: Any) -> HttpResponse:
-        actor = RoleService.require_user(request.user) if request.user.is_authenticated else None
-        PaymentService().mark_failed(payload, actor=actor)
+        self._mark_failed(request, request.GET)
         messages.error(request, "Payment was not completed.")
         return render(request, "payment_fail.html")
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        self._mark_failed(request, request.POST)
+        target = reverse("payment-fail")
+        if tran_id := str(request.POST.get("tran_id", "")).strip():
+            target = f"{target}?{urlencode({'tran_id': tran_id})}"
+        return redirect(target)
+
+    @staticmethod
+    def _mark_failed(request: HttpRequest, payload: Any) -> None:
+        actor = RoleService.require_user(request.user) if request.user.is_authenticated else None
+        PaymentService().mark_failed(payload, actor=actor)
 
 
 @method_decorator(

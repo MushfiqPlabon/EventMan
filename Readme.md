@@ -12,7 +12,7 @@ EventMan is a Django 6.1 web application for event publishing, role-scoped categ
 
 ## Architecture Overview
 
-- `eventMan/`: Environment-driven Django settings (`settings.py` with Django 6.1 `MAILERS` and Vercel serverless defaults), custom error handlers and root URL routing (`urls.py`), WSGI (`application` + Vercel `app`) and ASGI entrypoints, and `django-stubs` monkeypatching (`__init__.py`).
+- `eventMan/`: Environment-driven Django settings (`settings.py` with Django 6.1 `MAILERS` and Vercel serverless defaults), custom error handlers and root URL routing (`urls.py`), WSGI (`application` + Vercel `app`) entrypoint, and `django-stubs` monkeypatching (`__init__.py`).
 - `events/models.py`: `Category` (with `owner`), `Event`, `Payment`, and `Profile` models with SQL `CheckConstraint`s, partial `UniqueConstraint` on valid tickets, query-set full-text search, `MaxFileSizeValidator`, and class-based `ProfileProvisioner`.
 - `events/services/`:
   - `attendance.py`: Atomic row-locked free RSVP toggling for upcoming published events.
