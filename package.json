@@ -6,13 +6,16 @@
   "packageManager": "bun@1.4.5",
   "scripts": {
     "dev:css": "bunx @tailwindcss/cli -i ./static/src/input.css -o ./static/dist/output.css --watch",
+    "build:fonts": "mkdir -p static/dist/fonts && cp node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2 static/dist/fonts/bricolage-grotesque-latin.woff2 && cp node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2 static/dist/fonts/public-sans-latin.woff2",
     "build:css": "bunx @tailwindcss/cli -i ./static/src/input.css -o ./static/dist/output.css --minify",
     "build:ts": "bun build ./static/src/ts/app.ts --outfile ./static/dist/app.js --target browser --format iife --minify",
     "typecheck": "bunx tsc --noEmit",
     "test": "bun test",
-    "build": "bun run typecheck && bun run build:css && bun run build:ts"
+    "build": "bun run typecheck && bun run build:fonts && bun run build:css && bun run build:ts"
   },
   "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/public-sans": "^5.3.1",
     "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/forms": "^0.5.11",
     "@types/bun": "^1.4.5",

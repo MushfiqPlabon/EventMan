@@ -2,23 +2,33 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
 
 import {
+  CopyLinkController,
   EventManApp,
   FormValidationController,
+  LivePollController,
   OptimisticRsvpController,
   ThemeController,
   ToastManager,
 } from "./app";
 
 function createTestDocument(): { win: Window; doc: Document } {
-  const win = new Window({ url: "http://testserver/" });
+  const win = new Window({ url: "http://testserver/events/1/" });
   const doc = win.document as unknown as Document;
   doc.body.dataset.toastDuration = "2500";
   doc.body.dataset.maxUploadBytes = "1024";
   doc.body.innerHTML = `
     <button id="darkModeToggle" type="button" aria-pressed="false"></button>
     <div id="toast-container"></div>
-    <button id="rsvp-btn" data-rsvp-btn data-attending="false" class="w-full btn-primary">RSVP for Free</button>
+    <button id="rsvp-btn" data-rsvp-btn data-attending="false" class="w-full btn-primary">RSVP for free</button>
     <span id="participant-count">4</span>
+    <button id="poll-toggle" type="button" data-live-poll-toggle aria-pressed="false">
+      <span data-live-poll-dot class="bg-success"></span>
+      <span data-live-poll-label>Live updates</span>
+    </button>
+    <div id="poll-region" hx-trigger="every 30s"></div>
+    <button id="copy-btn" type="button" data-copy-link data-copy-url="http://testserver/events/1/">
+      <span data-copy-label>Copy event link</span>
+    </button>
     <form><input id="file-input" type="file" /></form>
   `;
   (globalThis as Record<string, unknown>).window = win;
@@ -33,7 +43,7 @@ describe("EventMan TypeScript Controllers", () => {
     ({ win, doc } = createTestDocument());
   });
 
-  it("ThemeController toggles dark class, aria-pressed, and localStorage", () => {
+  it("ThemeController toggles dark class, aria-pressed, and localStorage without smear", () => {
     new ThemeController(doc, win.localStorage as unknown as Storage).attach();
     const toggle = doc.getElementById("darkModeToggle") as HTMLButtonElement;
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
@@ -44,9 +54,9 @@ describe("EventMan TypeScript Controllers", () => {
     expect(win.localStorage.getItem("theme")).toBe("dark");
   });
 
-  it("ToastManager strips raw HTML errors and supports click dismissal", () => {
+  it("ToastManager strips raw HTML errors, renders role=alert persistently, and supports dismissal", () => {
     expect(ToastManager.extractErrorMessage("<h1>403 Forbidden</h1>")).toBe(
-      "Request failed. Please verify your input and try again."
+      "Request failed. Verify your input and try again."
     );
     expect(ToastManager.extractErrorMessage("  Paid events require checkout.  ")).toBe(
       "Paid events require checkout."
@@ -64,7 +74,8 @@ describe("EventMan TypeScript Controllers", () => {
 
     const container = doc.getElementById("toast-container") as HTMLElement;
     expect(container.children.length).toBe(1);
-    expect(container.textContent).toContain("Request failed. Please verify your input and try again.");
+    expect(container.firstElementChild?.getAttribute("role")).toBe("alert");
+    expect(container.textContent).toContain("Request failed. Verify your input and try again.");
 
     const dismiss = container.querySelector("[data-dismiss-toast]") as HTMLButtonElement;
     dismiss.dispatchEvent(new win.Event("click", { bubbles: true }) as unknown as Event);
@@ -80,7 +91,7 @@ describe("EventMan TypeScript Controllers", () => {
       new win.CustomEvent("htmx:beforeRequest", { detail: { elt: btn } }) as unknown as Event
     );
     expect(btn.dataset.attending).toBe("true");
-    expect(btn.textContent).toBe("Attending (Cancel RSVP)");
+    expect(btn.textContent).toBe("Attending — Cancel RSVP");
     expect(btn.classList.contains("btn-secondary")).toBe(true);
     expect(count.textContent).toBe("5");
 
@@ -88,9 +99,51 @@ describe("EventMan TypeScript Controllers", () => {
       new win.CustomEvent("htmx:responseError", { detail: { elt: btn } }) as unknown as Event
     );
     expect(btn.dataset.attending).toBe("false");
-    expect(btn.textContent).toBe("RSVP for Free");
+    expect(btn.textContent).toBe("RSVP for free");
     expect(btn.classList.contains("btn-primary")).toBe(true);
     expect(count.textContent).toBe("4");
+  });
+
+  it("LivePollController pauses and resumes automatic HTMX polling while preserving manual requests", () => {
+    new LivePollController(doc).attach();
+    const toggle = doc.getElementById("poll-toggle") as HTMLButtonElement;
+    const pollEl = doc.getElementById("poll-region") as HTMLElement;
+
+    toggle.dispatchEvent(new win.Event("click", { bubbles: true }) as unknown as Event);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(toggle.textContent).toContain("Updates paused");
+
+    const autoReq = new win.CustomEvent("htmx:beforeRequest", {
+      cancelable: true,
+      detail: { elt: pollEl },
+    }) as unknown as Event;
+    doc.body.dispatchEvent(autoReq);
+    expect(autoReq.defaultPrevented).toBe(true);
+
+    const manualReq = new win.CustomEvent("htmx:beforeRequest", {
+      cancelable: true,
+      detail: { elt: doc.getElementById("rsvp-btn") },
+    }) as unknown as Event;
+    doc.body.dispatchEvent(manualReq);
+    expect(manualReq.defaultPrevented).toBe(false);
+  });
+
+  it("CopyLinkController copies event URL and updates label", async () => {
+    let copied = "";
+    Object.defineProperty(win.navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) => {
+          copied = text;
+        },
+      },
+      configurable: true,
+    });
+    new CopyLinkController(doc).attach();
+    const btn = doc.getElementById("copy-btn") as HTMLButtonElement;
+    btn.dispatchEvent(new win.Event("click", { bubbles: true }) as unknown as Event);
+    await Promise.resolve();
+    expect(copied).toBe("http://testserver/events/1/");
+    expect(btn.textContent).toContain("Link copied");
   });
 
   it("FormValidationController validates uploaded file sizes against dataset limit", () => {
