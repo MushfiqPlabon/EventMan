@@ -331,3 +331,70 @@ def test_templates_have_no_emojis_and_signup_renders_valid_help_markup(client: C
     signup_html = client.get(reverse("account_signup")).content.decode()
     assert '<p class="text-xs text-muted-foreground"><ul' not in signup_html
     assert 'href="#main-content"' in signup_html
+
+
+@pytest.mark.django_db
+def test_ui_accessibility_csp_and_built_font_assets(
+    client: Client,
+    admin_user: User,
+    organizer_user: User,
+    participant_user: User,
+) -> None:
+    events_html = client.get(reverse("events-list")).content.decode()
+    assert 'aria-current="page"' in events_html
+
+    invalid_contact = client.post(
+        reverse("contact"),
+        {"name": "", "email": "bad-email", "subject": "", "message": ""},
+    ).content.decode()
+    assert 'aria-invalid="true"' in invalid_contact
+    assert 'aria-describedby="id_name_error"' in invalid_contact
+    assert 'id="id_name_error"' in invalid_contact
+
+    baker.make(Event, organizer=organizer_user, status=Event.Status.PUBLISHED)
+    home_html = client.get(reverse("home")).content.decode()
+    assert "data-live-poll-toggle" in home_html
+
+    client.force_login(admin_user)
+    sorted_admin = client.get(
+        f"{reverse('admin-dashboard')}?partial=admin_payments&sort=-amount",
+        HTTP_HX_REQUEST="true",
+    ).content.decode()
+    assert 'aria-sort="descending"' in sorted_admin
+    assert 'tabindex="0" role="region"' in sorted_admin
+    assert "data-live-poll-toggle" in client.get(reverse("admin-dashboard")).content.decode()
+
+    client.force_login(organizer_user)
+    assert "data-live-poll-toggle" in client.get(reverse("organizer-dashboard")).content.decode()
+
+    client.force_login(participant_user)
+    assert (
+        "data-live-poll-toggle"
+        in client.get(reverse("participant-dashboard")).content.decode()
+    )
+
+    client.logout()
+    for url_name in (
+        "home",
+        "events-list",
+        "categories-list",
+        "contact",
+        "account_login",
+        "account_signup",
+    ):
+        body = client.get(reverse(url_name)).content.decode()
+        assert "style=" not in body, url_name
+
+    templates_dir = Path(__file__).resolve().parents[2] / "templates"
+    forbidden_palette = re.compile(r"\b(?:bg|text)-(?:emerald|red|amber|slate)-")
+    for tmpl in templates_dir.rglob("*.html"):
+        if "emails" in tmpl.parts:
+            continue
+        assert not forbidden_palette.search(tmpl.read_text(encoding="utf-8")), str(tmpl)
+
+    dist_dir = Path(__file__).resolve().parents[2] / "static" / "dist"
+    assert (dist_dir / "fonts" / "bricolage-grotesque-latin.woff2").is_file()
+    assert (dist_dir / "fonts" / "public-sans-latin.woff2").is_file()
+    css_text = (dist_dir / "output.css").read_text(encoding="utf-8")
+    assert "./fonts/bricolage-grotesque-latin.woff2" in css_text
+    assert "./fonts/public-sans-latin.woff2" in css_text
