@@ -20,7 +20,7 @@ class EventFilterSet(django_filters.FilterSet):  # type: ignore[misc]
         widget=forms.TextInput(
             attrs={
                 "type": "search",
-                "placeholder": "Search by name, location, or description...",
+                "placeholder": "Search by title, venue, or topic…",
             }
         ),
     )

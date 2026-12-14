@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.tasks.base import TaskResultStatus
 from django.urls import reverse_lazy
@@ -16,7 +17,7 @@ from django.views.generic import FormView, TemplateView
 from django_ratelimit.decorators import ratelimit
 
 from events.forms import ContactForm
-from events.models import Event
+from events.models import Category, Event
 from events.services import AnalyticsService, NotificationDeliveryError, NotificationService
 from events.views.mixins import HtmxPartialMixin, rate_setting
 
@@ -32,8 +33,16 @@ class HomeView(HtmxPartialMixin, TemplateView):
         context["stats"] = AnalyticsService.homepage_stats()
         if not getattr(self.request, "htmx", False):
             limit = int(settings.FEATURED_EVENTS_LIMIT)
-            context["featured_events"] = (
-                Event.objects.upcoming().select_related("category")[:limit]
+            featured = list(Event.objects.upcoming().select_related("category")[:limit])
+            context["featured_events"] = featured
+            context["spotlight_event"] = featured[0] if featured else None
+            context["upcoming_events"] = featured[1:] if len(featured) > 1 else []
+            context["top_categories"] = list(
+                Category.objects.annotate(
+                    event_count=Count("event", filter=Q(event__status=Event.Status.PUBLISHED))
+                )
+                .filter(event_count__gt=0)
+                .order_by("-event_count", "name")[:6]
             )
         return context
 

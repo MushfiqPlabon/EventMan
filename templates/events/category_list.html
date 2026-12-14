@@ -4,27 +4,28 @@
 
 {% block content %}
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <h1 class="text-3xl font-bold tracking-tight">Event Categories</h1>
-            <p class="mt-1 text-sm text-muted-foreground">Browse published events grouped by topic.</p>
-        </div>
-        {% if can_create_categories %}<a href="{% url 'categories-create' %}" class="btn-primary">Create Category</a>{% endif %}
-    </div>
+    <c-page-header title="Event categories" subtitle="Browse published events grouped by discipline and programme track.">
+        {% if can_create_categories %}<a href="{% url 'categories-create' %}" class="btn-primary">Create category</a>{% endif %}
+    </c-page-header>
 
     {% if object_list %}
         <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {% for category in object_list %}
                 <c-card class="p-6 flex flex-col justify-between gap-4">
-                    <div>
-                        <h2 class="text-lg font-semibold"><a href="{% url 'events-list' %}?category={{ category.pk }}" class="hover:underline">{{ category.name }}</a></h2>
-                        <p class="mt-2 text-sm text-muted-foreground">{{ category.description|default:"No description provided."|truncatewords:24 }}</p>
+                    <div class="space-y-2">
+                        <div class="flex items-start justify-between gap-3">
+                            <h2 class="font-display text-lg font-semibold text-foreground">
+                                <a href="{% url 'events-list' %}?category={{ category.pk }}" class="hover:text-primary transition-colors">{{ category.name }}</a>
+                            </h2>
+                            <span class="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold tabular-nums text-secondary-foreground">{{ category.event_count }}</span>
+                        </div>
+                        <p class="text-sm leading-relaxed text-muted-foreground">{{ category.description|default:"No description provided."|truncatewords:24 }}</p>
                     </div>
-                    <div class="flex items-center justify-between pt-3 border-t border-border/50 text-xs text-muted-foreground">
-                        <span>{{ category.event_count }} published event{{ category.event_count|pluralize }}</span>
+                    <div class="flex items-center justify-between border-t border-border pt-3.5 text-xs">
+                        <a href="{% url 'events-list' %}?category={{ category.pk }}" class="font-semibold text-primary hover:underline">Browse events</a>
                         {% if is_admin or user.is_authenticated and category.owner_id == user.pk %}
-                            <div class="flex items-center gap-3 font-medium">
-                                <a href="{% url 'categories-update' category.pk %}" class="text-amber-600 dark:text-amber-400 hover:underline">Edit</a>
+                            <div class="flex items-center gap-4 font-medium">
+                                <a href="{% url 'categories-update' category.pk %}" class="text-foreground hover:text-primary hover:underline">Edit</a>
                                 <a href="{% url 'categories-delete' category.pk %}" class="text-destructive hover:underline">Delete</a>
                             </div>
                         {% endif %}
@@ -33,11 +34,9 @@
             {% endfor %}
         </div>
     {% else %}
-        <c-card class="p-12 text-center">
-            <h2 class="text-xl font-semibold">No Categories Available</h2>
-            <p class="mt-2 text-sm text-muted-foreground">Categories classify events by subject domain.</p>
-            {% if can_create_categories %}<a href="{% url 'categories-create' %}" class="btn-primary mt-5">Create Category</a>{% endif %}
-        </c-card>
+        <c-empty-state title="No categories available" description="Categories group published events by subject domain so visitors can filter quickly.">
+            {% if can_create_categories %}<a href="{% url 'categories-create' %}" class="btn-primary">Create category</a>{% endif %}
+        </c-empty-state>
     {% endif %}
 </div>
 {% endblock %}

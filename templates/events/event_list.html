@@ -4,38 +4,48 @@
 
 {% block content %}
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-            <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Explore Events</h1>
-            <p class="mt-1 text-sm text-muted-foreground">Discover published conferences, workshops, concerts, and meetups.</p>
-        </div>
-        {% if is_organizer %}<a href="{% url 'events-create' %}" class="btn-primary">Create Event</a>{% endif %}
-    </div>
+    <c-page-header title="Explore events" subtitle="Search published conferences, workshops, performances, and community meetups.">
+        {% if is_organizer %}<a href="{% url 'events-create' %}" class="btn-primary">Create event</a>{% endif %}
+    </c-page-header>
 
-    <c-card class="p-5">
-        <form method="get" action="{% url 'events-list' %}" hx-get="{% url 'events-list' %}" hx-target="#event-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="input changed delay:300ms from:input, change from:select" hx-indicator="#search-indicator" class="grid grid-cols-1 gap-4 md:grid-cols-3 items-end">
+    <div class="rounded-xl border border-border bg-card p-4 sm:p-5">
+        <form method="get" action="{% url 'events-list' %}" hx-get="{% url 'events-list' %}" hx-target="#event-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="input changed delay:300ms from:input, change from:select" hx-indicator="#search-indicator, #event-results" class="grid grid-cols-1 gap-4 md:grid-cols-3 items-end">
             {% for field in filterset.form %}
                 <div class="space-y-1.5">
-                    <label for="{{ field.id_for_label }}" class="block text-sm font-medium">{{ field.label }}</label>
+                    <label for="{{ field.id_for_label }}" class="block text-sm font-medium text-foreground">{{ field.label }}</label>
                     {{ field }}
                 </div>
             {% endfor %}
         </form>
-        <div id="search-indicator" class="htmx-indicator mt-3 text-xs text-muted-foreground">Updating results...</div>
-    </c-card>
+        <div id="search-indicator" class="htmx-indicator mt-3 text-xs font-medium text-muted-foreground">Updating results…</div>
+    </div>
 
     {% partialdef event_grid inline %}
-    <div id="event-results">
+    <div id="event-results" class="htmx-busy-target space-y-6">
+        {% if request.GET.search or request.GET.category or request.GET.date_filter %}
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-secondary/60 px-4 py-2.5 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-medium text-foreground tabular-nums">{{ page_obj.paginator.count }} result{{ page_obj.paginator.count|pluralize }}</span>
+                    {% if request.GET.search %}
+                        <span class="rounded-full border border-border bg-card px-2.5 py-0.5 text-muted-foreground">Query: <strong class="text-foreground">{{ request.GET.search }}</strong></span>
+                    {% endif %}
+                    {% if request.GET.date_filter %}
+                        <span class="rounded-full border border-border bg-card px-2.5 py-0.5 text-muted-foreground">Window: <strong class="text-foreground capitalize">{{ request.GET.date_filter }}</strong></span>
+                    {% endif %}
+                </div>
+                <a href="{% url 'events-list' %}" class="font-semibold text-primary hover:underline">Clear filters</a>
+            </div>
+        {% endif %}
+
         {% if object_list %}
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {% for event in object_list %}{% include "partials/_event_card.html" %}{% endfor %}
             </div>
             {% include "partials/_pagination.html" with page_obj=page_obj htmx_target="#event-results" %}
         {% else %}
-            <c-card class="p-12 text-center">
-                <h2 class="text-xl font-semibold">No Events Found</h2>
-                <p class="mt-2 text-sm text-muted-foreground">Adjust search or filter criteria to view additional listings.</p>
-            </c-card>
+            <c-empty-state title="{% if request.GET.search %}No events match &ldquo;{{ request.GET.search }}&rdquo;{% else %}No matching events found{% endif %}" description="Adjust your search keywords, category selection, or schedule window to see more listings.">
+                <a href="{% url 'events-list' %}" class="btn-primary">Clear filters</a>
+            </c-empty-state>
         {% endif %}
     </div>
     {% endpartialdef %}

@@ -1,22 +1,43 @@
-<article class="card-surface overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md">
-    <a href="{% url 'events-detail' event.pk %}" class="block aspect-video w-full bg-muted overflow-hidden">
+<article class="card-surface overflow-hidden flex flex-col">
+    <a href="{% url 'events-detail' event.pk %}" class="group block aspect-[16/10] w-full bg-muted overflow-hidden">
         {% if event.image %}
-            <img src="{{ event.image.url }}" alt="{{ event.name }}" class="h-full w-full object-cover" loading="lazy" decoding="async">
+            <img src="{{ event.image.url }}" alt="{{ event.name }}" class="h-full w-full object-cover outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 transition-transform duration-300 ease-[var(--ease-out)] motion-safe:group-hover:scale-[1.02]" loading="lazy" decoding="async">
         {% else %}
-            <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/15 to-secondary text-sm font-medium text-muted-foreground">{{ event.category.name|default:"Event" }}</div>
+            <div class="flex h-full w-full flex-col justify-between bg-secondary">
+                <div class="bg-primary px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-primary-foreground">
+                    {{ event.category.name|default:"Published event" }}
+                </div>
+                <div class="flex flex-1 items-end justify-between p-4">
+                    <div>
+                        <p class="font-display text-3xl font-bold tabular-nums leading-none text-foreground">{{ event.date|date:"d" }}</p>
+                        <p class="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">{{ event.date|date:"M Y" }}</p>
+                    </div>
+                    <span class="text-xs font-medium text-muted-foreground tabular-nums">{{ event.time|time:"g:i A" }}</span>
+                </div>
+            </div>
         {% endif %}
     </a>
     <div class="flex flex-1 flex-col p-5">
-        <div class="mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>{{ event.date|date:"M d, Y" }}</span>
-            {% if event.category %}<span class="rounded-full bg-secondary px-2.5 py-0.5 font-medium text-secondary-foreground">{{ event.category.name }}</span>{% endif %}
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <c-date-stamp :date="event.date" compact="true" />
+                <span class="text-xs text-muted-foreground tabular-nums">{{ event.time|time:"g:i A" }}</span>
+            </div>
+            {% if event.category %}
+                <span class="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">{{ event.category.name }}</span>
+            {% endif %}
         </div>
-        <h3 class="text-lg font-semibold leading-snug mb-1.5"><a href="{% url 'events-detail' event.pk %}" class="hover:underline">{{ event.name }}</a></h3>
-        <p class="text-xs text-muted-foreground mb-3">{{ event.location }}</p>
-        <p class="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">{{ event.description }}</p>
-        <div class="flex items-center justify-between pt-3 border-t border-border/50">
-            <span class="text-sm font-semibold">{% if event.is_free %}Free{% else %}{{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }}{% endif %}</span>
-            <a href="{% url 'events-detail' event.pk %}" class="btn-primary">View Details</a>
+        <h3 class="font-display text-lg font-semibold leading-snug tracking-[-0.01em] text-foreground">
+            <a href="{% url 'events-detail' event.pk %}" class="hover:text-primary transition-colors">{{ event.name }}</a>
+        </h3>
+        <p class="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
+            <span class="min-w-0 truncate">{{ event.location }}</span>
+        </p>
+        <p class="mt-3 mb-4 flex-1 text-sm leading-relaxed text-muted-foreground line-clamp-2">{{ event.description }}</p>
+        <div class="flex items-center justify-between gap-3 border-t border-border pt-3.5">
+            <span class="font-display text-base font-bold tabular-nums text-foreground">{% if event.is_free %}Free{% else %}{{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }}{% endif %}</span>
+            <a href="{% url 'events-detail' event.pk %}" class="btn-secondary">View event</a>
         </div>
     </div>
 </article>
