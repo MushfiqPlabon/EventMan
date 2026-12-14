@@ -1,15 +1,19 @@
+{% with cur=request.resolver_match.url_name|default:'' %}
 {% if section != "auth" %}
-    <a href="{% url 'events-list' %}" class="{{ link_cls }}">Events</a>
-    <a href="{% url 'categories-list' %}" class="{{ link_cls }}">Categories</a>
-    {% if is_organizer %}<a href="{% url 'participant-list' %}" class="{{ link_cls }}">Participants</a>{% endif %}
+    <a href="{% url 'events-list' %}" {% if cur == 'events-list' or cur == 'events-detail' %}aria-current="page"{% endif %} class="{{ link_cls }} {% if cur == 'events-list' or cur == 'events-detail' %}bg-accent text-foreground font-semibold{% endif %}">Events</a>
+    <a href="{% url 'categories-list' %}" {% if cur == 'categories-list' %}aria-current="page"{% endif %} class="{{ link_cls }} {% if cur == 'categories-list' %}bg-accent text-foreground font-semibold{% endif %}">Categories</a>
+    {% if is_organizer %}
+        <a href="{% url 'participant-list' %}" {% if cur == 'participant-list' %}aria-current="page"{% endif %} class="{{ link_cls }} {% if cur == 'participant-list' %}bg-accent text-foreground font-semibold{% endif %}">Participants</a>
+    {% endif %}
 {% endif %}
 {% if section != "primary" %}
     {% if user.is_authenticated %}
-        <a href="{% url 'dashboard-redirect' %}" class="{{ link_cls }}">Dashboard</a>
-        <a href="{% url 'profile' %}" class="{{ link_cls }}">Profile</a>
-        <a href="{% url 'account_logout' %}" class="{% if section == 'mobile' %}{{ link_cls }} text-destructive{% else %}btn-secondary{% endif %}">Logout</a>
+        <a href="{% url 'dashboard-redirect' %}" {% if 'dashboard' in cur %}aria-current="page"{% endif %} class="{{ link_cls }} {% if 'dashboard' in cur %}bg-accent text-foreground font-semibold{% endif %}">Dashboard</a>
+        <a href="{% url 'profile' %}" {% if 'profile' in cur %}aria-current="page"{% endif %} class="{{ link_cls }} {% if 'profile' in cur %}bg-accent text-foreground font-semibold{% endif %}">Profile</a>
+        <a href="{% url 'account_logout' %}" {% if cur == 'account_logout' %}aria-current="page"{% endif %} class="{% if section == 'mobile' %}{{ link_cls }} text-destructive{% else %}btn-secondary{% endif %}">Sign out</a>
     {% else %}
-        <a href="{% url 'account_login' %}" class="{{ link_cls }}">Sign In</a>
-        <a href="{% url 'account_signup' %}" class="{% if section == 'mobile' %}block rounded-md px-3 py-2 bg-primary text-primary-foreground text-center{% else %}btn-primary{% endif %}">Sign Up</a>
+        <a href="{% url 'account_login' %}" {% if cur == 'account_login' %}aria-current="page"{% endif %} class="{{ link_cls }} {% if cur == 'account_login' %}bg-accent text-foreground font-semibold{% endif %}">Sign in</a>
+        <a href="{% url 'account_signup' %}" {% if cur == 'account_signup' %}aria-current="page"{% endif %} class="{% if section == 'mobile' %}block rounded-lg px-3 py-2.5 bg-primary text-primary-foreground text-center font-medium{% else %}btn-primary{% endif %}">Sign up</a>
     {% endif %}
 {% endif %}
+{% endwith %}

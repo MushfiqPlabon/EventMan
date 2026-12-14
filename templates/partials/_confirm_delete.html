@@ -4,13 +4,20 @@
 
 {% block content %}
 <div class="mx-auto max-w-md px-4 py-16">
-    <c-card class="p-8 text-center">
-        <h1 class="text-2xl font-bold text-destructive mb-3">{{ delete_title }}</h1>
-        <p class="text-sm text-muted-foreground mb-6">{{ delete_message }}</p>
-        <form method="post" class="flex flex-col sm:flex-row justify-center gap-3">
+    <c-card class="p-6 sm:p-8 space-y-6">
+        <div class="flex items-start gap-4">
+            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-danger-soft text-danger-soft-foreground" aria-hidden="true">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+            </div>
+            <div class="space-y-1.5">
+                <h1 class="font-display text-2xl font-bold tracking-tight text-foreground">{{ delete_title }}</h1>
+                <p class="text-sm leading-relaxed text-muted-foreground">{{ delete_message }}</p>
+            </div>
+        </div>
+        <form method="post" class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 border-t border-border pt-5">
             {% csrf_token %}
-            <button type="submit" class="btn-danger">Confirm Delete</button>
             <a href="{{ cancel_url }}" class="btn-secondary">Cancel</a>
+            <button type="submit" class="btn-danger">{{ delete_action|default:"Delete" }}</button>
         </form>
     </c-card>
 </div>

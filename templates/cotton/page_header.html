@@ -1,0 +1,10 @@
+<c-vars title="" subtitle="" />
+<header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+    <div class="space-y-1.5">
+        <h1 class="font-display text-3xl font-bold tracking-[-0.02em] sm:text-4xl text-foreground">{{ title }}</h1>
+        {% if subtitle %}<p class="max-w-[60ch] text-sm sm:text-base text-muted-foreground">{{ subtitle }}</p>{% endif %}
+    </div>
+    {% if slot %}
+        <div class="flex flex-wrap items-center gap-3">{{ slot }}</div>
+    {% endif %}
+</header>

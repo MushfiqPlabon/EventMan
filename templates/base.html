@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23f8fafc' font-family='sans-serif' font-size='18' font-weight='700'%3EE%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Cpath d='M10 9h12v3H13.5v2.5H20v3h-6.5V20H22v3H10V9z' fill='%23f8fafc'/%3E%3C/svg%3E">
     <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
     <script nonce="{{ csp_nonce }}">
         try {
@@ -18,32 +18,37 @@
     {% htmx_script %}
     <script src="{% static 'app.js' %}" defer></script>
 </head>
-<body class="relative min-h-screen flex flex-col font-sans antialiased" data-toast-duration="{{ TOAST_DURATION_MS }}" data-max-upload-bytes="{{ MAX_UPLOAD_IMAGE_BYTES }}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body class="relative min-h-dvh flex flex-col bg-background text-foreground font-sans antialiased" data-toast-duration="{{ TOAST_DURATION_MS }}" data-max-upload-bytes="{{ MAX_UPLOAD_IMAGE_BYTES }}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn-primary">Skip to content</a>
     <div id="global-progress-bar" aria-hidden="true"></div>
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex max-w-sm flex-col gap-2" aria-live="polite"></div>
-    <div class="fixed inset-0 -z-10 h-full w-full bg-background"><div class="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-secondary/20"></div></div>
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0" aria-live="polite"></div>
 
-    <header class="sticky top-0 z-40 w-full border-b border-border/60 bg-background/85 backdrop-blur-md">
-        <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <header class="sticky top-0 z-40 w-full border-b border-border bg-background/90 backdrop-blur-md">
+        <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div class="flex items-center gap-6">
-                <a href="{% url 'home' %}" class="text-lg font-bold tracking-tight">{{ SITE_NAME }}</a>
-                <nav class="hidden md:flex items-center gap-5 text-sm font-medium" aria-label="Primary">
-                    {% include "partials/_nav_links.html" with section="primary" link_cls="text-muted-foreground hover:text-foreground" %}
+                <a href="{% url 'home' %}" class="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-foreground hover:text-primary transition-colors">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground" aria-hidden="true">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h12v3H9.5v2.5H16v3H9.5V16H18v3H6V5z"/></svg>
+                    </span>
+                    <span>{{ SITE_NAME }}</span>
+                </a>
+                <nav class="hidden md:flex items-center gap-1 text-sm font-medium" aria-label="Primary">
+                    {% include "partials/_nav_links.html" with section="primary" link_cls="rounded-md px-3 py-2 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" %}
                 </nav>
             </div>
-            <div class="flex items-center gap-2 sm:gap-3">
-                <div class="hidden md:flex items-center gap-3 text-sm font-medium">
-                    {% include "partials/_nav_links.html" with section="auth" link_cls="text-muted-foreground hover:text-foreground" %}
+            <div class="flex items-center gap-2">
+                <div class="hidden md:flex items-center gap-2 text-sm font-medium">
+                    {% include "partials/_nav_links.html" with section="auth" link_cls="rounded-md px-3 py-2 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" %}
                 </div>
-                <button id="darkModeToggle" type="button" aria-label="Toggle color theme" aria-pressed="false" class="inline-flex h-11 w-11 items-center justify-center rounded-md border border-input bg-background text-sm hover:bg-accent">
-                    <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg><svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+                <button id="darkModeToggle" type="button" aria-label="Toggle color theme" aria-pressed="false" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-accent">
+                    <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+                    <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
                 </button>
-                <button type="button" popovertarget="mobile-nav" aria-label="Toggle navigation menu" class="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-md border border-input bg-background hover:bg-accent">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                <button type="button" popovertarget="mobile-nav" aria-label="Toggle navigation menu" class="md:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-accent">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
-                <nav id="mobile-nav" popover="auto" class="m-0 ml-auto mt-16 mr-4 w-56 rounded-lg border border-border bg-card p-2 text-card-foreground shadow-lg space-y-1 text-sm font-medium" aria-label="Mobile Navigation">
-                    {% include "partials/_nav_links.html" with section="mobile" link_cls="block rounded-md px-3 py-2 hover:bg-accent" %}
+                <nav id="mobile-nav" popover="auto" class="m-0 ml-auto mt-16 mr-4 w-64 rounded-xl border border-border bg-card p-2 text-card-foreground shadow-lg space-y-1 text-sm font-medium" aria-label="Mobile Navigation">
+                    {% include "partials/_nav_links.html" with section="mobile" link_cls="block rounded-lg px-3 py-2.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" %}
                 </nav>
             </div>
         </div>
@@ -51,29 +56,78 @@
 
     <main id="main-content" class="flex-1">
         {% if messages %}
-            <div class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8 space-y-2">
+            <div class="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8 space-y-2">
                 {% for message in messages %}
-                    <div role="status" data-auto-dismiss="true" class="toast-alert font-medium text-white {% if 'success' in message.tags %}bg-emerald-600{% elif 'error' in message.tags %}bg-red-600{% elif 'warning' in message.tags %}bg-amber-600{% else %}bg-slate-700{% endif %}">
-                        <span>{{ message }}</span>
-                        <button type="button" data-dismiss-toast aria-label="Dismiss notification" class="rounded px-1.5 py-0.5 text-white/80 hover:text-white">×</button>
-                    </div>
+                    {% if 'error' in message.tags %}
+                        <div role="alert" class="toast-alert bg-destructive text-destructive-foreground">
+                            <span>{{ message }}</span>
+                            <button type="button" data-dismiss-toast aria-label="Dismiss notification" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md opacity-80 hover:opacity-100">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                    {% elif 'warning' in message.tags %}
+                        <div role="status" data-auto-dismiss="true" class="toast-alert border border-border bg-warning-soft text-warning-soft-foreground">
+                            <span>{{ message }}</span>
+                            <button type="button" data-dismiss-toast aria-label="Dismiss notification" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md opacity-80 hover:opacity-100">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                    {% elif 'success' in message.tags %}
+                        <div role="status" data-auto-dismiss="true" class="toast-alert bg-success text-success-foreground">
+                            <span>{{ message }}</span>
+                            <button type="button" data-dismiss-toast aria-label="Dismiss notification" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md opacity-80 hover:opacity-100">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                    {% else %}
+                        <div role="status" data-auto-dismiss="true" class="toast-alert border border-border bg-card text-card-foreground">
+                            <span>{{ message }}</span>
+                            <button type="button" data-dismiss-toast aria-label="Dismiss notification" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md opacity-80 hover:opacity-100">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                    {% endif %}
                 {% endfor %}
             </div>
         {% endif %}
         {% block main %}{% block content %}{% endblock %}{% endblock %}
     </main>
 
-    <footer class="border-t border-border/60 bg-background/85 backdrop-blur-md">
+    <footer class="border-t border-border bg-card/60">
         <div class="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-12 sm:px-6 md:grid-cols-4 lg:px-8">
-            <div class="col-span-2 md:col-span-1">
-                <a href="{% url 'home' %}" class="text-lg font-bold tracking-tight">{{ SITE_NAME }}</a>
-                <p class="mt-2 text-sm text-muted-foreground">Event publishing, attendance coordination, and verified ticketing.</p>
+            <div class="col-span-2 md:col-span-1 space-y-2.5">
+                <a href="{% url 'home' %}" class="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-foreground">
+                    <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded bg-primary text-primary-foreground" aria-hidden="true">
+                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h12v3H9.5v2.5H16v3H9.5V16H18v3H6V5z"/></svg>
+                    </span>
+                    <span>{{ SITE_NAME }}</span>
+                </a>
+                <p class="max-w-xs text-sm text-muted-foreground">Event publishing, attendance coordination, and verified ticketing.</p>
             </div>
-            <div><h2 class="mb-3 text-sm font-semibold">Platform</h2><ul class="space-y-2 text-sm text-muted-foreground"><li><a href="{% url 'features' %}" class="hover:text-foreground">Features</a></li><li><a href="{% url 'security' %}" class="hover:text-foreground">Security</a></li></ul></div>
-            <div><h2 class="mb-3 text-sm font-semibold">Company</h2><ul class="space-y-2 text-sm text-muted-foreground"><li><a href="{% url 'about' %}" class="hover:text-foreground">About Us</a></li><li><a href="{% url 'contact' %}" class="hover:text-foreground">Contact</a></li></ul></div>
-            <div><h2 class="mb-3 text-sm font-semibold">Legal</h2><ul class="space-y-2 text-sm text-muted-foreground"><li><a href="{% url 'privacy' %}" class="hover:text-foreground">Privacy Policy</a></li><li><a href="{% url 'terms' %}" class="hover:text-foreground">Terms of Service</a></li></ul></div>
+            <div>
+                <h2 class="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-foreground">Platform</h2>
+                <ul class="space-y-2 text-sm text-muted-foreground">
+                    <li><a href="{% url 'events-list' %}" class="hover:text-foreground transition-colors">Explore events</a></li>
+                    <li><a href="{% url 'features' %}" class="hover:text-foreground transition-colors">Features</a></li>
+                    <li><a href="{% url 'security' %}" class="hover:text-foreground transition-colors">Security</a></li>
+                </ul>
+            </div>
+            <div>
+                <h2 class="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-foreground">Organization</h2>
+                <ul class="space-y-2 text-sm text-muted-foreground">
+                    <li><a href="{% url 'about' %}" class="hover:text-foreground transition-colors">About</a></li>
+                    <li><a href="{% url 'contact' %}" class="hover:text-foreground transition-colors">Contact</a></li>
+                </ul>
+            </div>
+            <div>
+                <h2 class="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-foreground">Legal</h2>
+                <ul class="space-y-2 text-sm text-muted-foreground">
+                    <li><a href="{% url 'privacy' %}" class="hover:text-foreground transition-colors">Privacy policy</a></li>
+                    <li><a href="{% url 'terms' %}" class="hover:text-foreground transition-colors">Terms of service</a></li>
+                </ul>
+            </div>
         </div>
-        <div class="border-t border-border/60 py-6 text-center text-sm text-muted-foreground">&copy; {% now "Y" %} {{ SITE_NAME }}. All rights reserved.</div>
+        <div class="border-t border-border py-5 text-center text-xs text-muted-foreground tabular-nums">&copy; {% now "Y" %} {{ SITE_NAME }}. All rights reserved.</div>
     </footer>
 </body>
 </html>

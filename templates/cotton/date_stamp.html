@@ -1,0 +1,5 @@
+<c-vars date="" compact="" />
+<time datetime="{{ date|date:'Y-m-d' }}" class="inline-flex {% if compact %}items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-xs{% else %}flex-col items-center justify-center rounded-lg border border-border bg-secondary px-3 py-2 min-w-14 text-center{% endif %}">
+    <span class="font-semibold uppercase tracking-[0.08em] text-primary {% if compact %}text-[11px]{% else %}text-[10px]{% endif %}">{{ date|date:"M" }}</span>
+    <span class="font-display font-bold tabular-nums leading-none text-foreground {% if compact %}text-xs{% else %}mt-0.5 text-xl{% endif %}">{{ date|date:"d" }}</span>
+</time>

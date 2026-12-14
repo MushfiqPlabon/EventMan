@@ -1,10 +1,10 @@
 <c-vars title="" subtitle="" />
-<div class="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-    <c-card class="p-8 space-y-6">
-        <header class="border-b border-border/60 pb-4">
-            <h1 class="text-3xl font-bold tracking-tight">{{ title }}</h1>
-            {% if subtitle %}<p class="mt-2 text-sm text-muted-foreground">{{ subtitle }}</p>{% endif %}
+<article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
+    <c-card class="p-6 sm:p-10 space-y-6">
+        <header class="border-b border-border pb-5">
+            <h1 class="font-display text-3xl sm:text-4xl font-bold tracking-[-0.02em] text-foreground">{{ title }}</h1>
+            {% if subtitle %}<p class="mt-2 max-w-[65ch] text-base text-muted-foreground">{{ subtitle }}</p>{% endif %}
         </header>
-        <div class="space-y-4 text-sm leading-relaxed text-foreground/90">{{ slot }}</div>
+        <div class="max-w-[65ch] space-y-5 text-base leading-relaxed text-foreground/90">{{ slot }}</div>
     </c-card>
-</div>
+</article>

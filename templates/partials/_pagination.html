@@ -1,18 +1,24 @@
 {% if page_obj.has_other_pages %}
-<nav class="mt-8 flex items-center justify-between border-t border-border/60 pt-4 text-sm" aria-label="Pagination">
-    <span class="text-muted-foreground">
+<nav class="mt-8 flex items-center justify-between border-t border-border pt-5 text-sm" aria-label="Pagination">
+    <span class="text-muted-foreground tabular-nums">
         Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
     </span>
     <div class="flex items-center gap-2">
         {% if page_obj.has_previous %}
             <a href="{% querystring page=page_obj.previous_page_number partial=None %}"
                {% if htmx_target %}hx-get="{% if htmx_partial %}{% querystring page=page_obj.previous_page_number partial=htmx_partial %}{% else %}{% querystring page=page_obj.previous_page_number partial=None %}{% endif %}" hx-target="{{ htmx_target }}" hx-swap="outerHTML" hx-indicator="#global-progress-bar"{% endif %}
-               class="btn-secondary">Previous</a>
+               class="btn-secondary">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
+                <span>Previous</span>
+            </a>
         {% endif %}
         {% if page_obj.has_next %}
             <a href="{% querystring page=page_obj.next_page_number partial=None %}"
                {% if htmx_target %}hx-get="{% if htmx_partial %}{% querystring page=page_obj.next_page_number partial=htmx_partial %}{% else %}{% querystring page=page_obj.next_page_number partial=None %}{% endif %}" hx-target="{{ htmx_target }}" hx-swap="outerHTML" hx-indicator="#global-progress-bar"{% endif %}
-               class="btn-secondary">Next</a>
+               class="btn-secondary">
+                <span>Next</span>
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg>
+            </a>
         {% endif %}
     </div>
 </nav>

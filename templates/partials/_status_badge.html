@@ -1,1 +1,4 @@
-<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {% if record.status == 'published' or record.status == 'valid' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200{% elif record.status == 'cancelled' or record.status == 'failed' %}bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200{% else %}bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200{% endif %}">{{ record.get_status_display }}</span>
+<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold {% if record.status == 'published' or record.status == 'valid' %}bg-success-soft text-success-soft-foreground{% elif record.status == 'cancelled' or record.status == 'failed' %}bg-danger-soft text-danger-soft-foreground{% else %}bg-warning-soft text-warning-soft-foreground{% endif %}">
+    <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true"></span>
+    <span>{{ record.get_status_display }}</span>
+</span>

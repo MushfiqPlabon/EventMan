@@ -77,8 +77,12 @@ class EventCRUDView(ManagedCRUDView):
             event = cast(Event, self.object)
             context.update(
                 {
-                    "delete_title": "Delete Event",
-                    "delete_message": f'Are you sure you want to delete "{event.name}"?',
+                    "delete_title": "Delete event",
+                    "delete_action": "Delete event",
+                    "delete_message": (
+                        f'Delete "{event.name}"? This permanently removes the listing '
+                        "and its registered attendee roster."
+                    ),
                     "cancel_url": reverse("events-detail", kwargs={"pk": event.pk}),
                 }
             )
@@ -113,9 +117,11 @@ class CategoryCRUDView(ManagedCRUDView):
             category = cast(Category, self.object)
             context.update(
                 {
-                    "delete_title": "Delete Category",
+                    "delete_title": "Delete category",
+                    "delete_action": "Delete category",
                     "delete_message": (
-                        f'Delete category "{category.name}"? Events will become uncategorized.'
+                        f'Delete category "{category.name}"? Assigned events will become '
+                        "uncategorized."
                     ),
                     "cancel_url": reverse("categories-list"),
                 }
