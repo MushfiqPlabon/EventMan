@@ -5,29 +5,30 @@
 
 {% block content %}
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-10">
-    <div>
-        <h1 class="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
-        <p class="mt-1 text-sm text-muted-foreground">Platform-wide revenue, ticket, and payment ledger overview.</p>
-    </div>
+    <c-page-header title="Admin dashboard" subtitle="Platform-wide revenue, ticket volume, and verified payment ledger.">
+        <c-live-toggle target="#admin-live-scope" />
+    </c-page-header>
 
-    {% partialdef admin_stats inline %}
-    <div id="admin-stats-cards" hx-get="{% url 'admin-dashboard' %}?partial=admin_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <c-stat-card label="Total Revenue" value="{{ CURRENCY_SYMBOL }}{{ stats.total_revenue|floatformat:2 }}" />
-        <c-stat-card label="Tickets Sold" :value="stats.total_tickets_sold" />
-        <c-stat-card label="Total Events" :value="stats.total_events" />
-        <c-stat-card label="Total Users" :value="stats.total_users" />
-    </div>
-    {% endpartialdef %}
-
-    <section class="space-y-4">
-        <h2 class="text-xl font-semibold">Recent Payments</h2>
-        {% partialdef admin_payments inline %}
-        <c-card id="admin-payments-table" hx-get="{% querystring partial='admin_payments' page=payments_table.page.number %}" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="overflow-hidden">
-            {% with table_partial="admin_payments" table_htmx_target="#admin-payments-table" %}
-                {% render_table payments_table %}
-            {% endwith %}
-        </c-card>
+    <div id="admin-live-scope" class="space-y-10">
+        {% partialdef admin_stats inline %}
+        <div id="admin-stats-cards" hx-get="{% url 'admin-dashboard' %}?partial=admin_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <c-stat-card label="Total revenue" value="{{ CURRENCY_SYMBOL }}{{ stats.total_revenue|floatformat:2 }}" />
+            <c-stat-card label="Tickets sold" :value="stats.total_tickets_sold" />
+            <c-stat-card label="Total events" :value="stats.total_events" />
+            <c-stat-card label="Total users" :value="stats.total_users" />
+        </div>
         {% endpartialdef %}
-    </section>
+
+        <section class="space-y-4">
+            <h2 class="font-display text-xl font-semibold tracking-tight text-foreground">Recent payments</h2>
+            {% partialdef admin_payments inline %}
+            <c-card id="admin-payments-table" hx-get="{% querystring partial='admin_payments' page=payments_table.page.number %}" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="overflow-hidden">
+                {% with table_partial="admin_payments" table_htmx_target="#admin-payments-table" table_label="Recent payments" %}
+                    {% render_table payments_table %}
+                {% endwith %}
+            </c-card>
+            {% endpartialdef %}
+        </section>
+    </div>
 </div>
 {% endblock %}

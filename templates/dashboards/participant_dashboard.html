@@ -5,41 +5,40 @@
 
 {% block content %}
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-12">
-    <div>
-        <h1 class="text-3xl font-bold tracking-tight">Welcome, {{ user.first_name|default:user.username }}</h1>
-        <p class="mt-1 text-sm text-muted-foreground">Your upcoming schedule, past events, and payment receipts.</p>
-    </div>
+    <c-page-header title="Welcome, {{ user.first_name|default:user.username }}" subtitle="Your upcoming schedule, past attendance, and verified payment receipts.">
+        <c-live-toggle target="#participant-payments-table" />
+        <a href="{% url 'events-list' %}" class="btn-primary">Browse events</a>
+    </c-page-header>
 
     <section class="space-y-4">
-        <h2 class="text-xl font-semibold">Upcoming Events</h2>
+        <h2 class="font-display text-xl font-semibold tracking-tight text-foreground">Upcoming events</h2>
         {% if upcoming_events %}
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {% for event in upcoming_events %}{% include "partials/_event_card.html" %}{% endfor %}
             </div>
         {% else %}
-            <c-card class="p-8 text-center">
-                <p class="text-sm text-muted-foreground mb-4">You have no upcoming events yet.</p>
-                <a href="{% url 'events-list' %}" class="btn-primary">Browse Events</a>
-            </c-card>
+            <c-empty-state title="No upcoming events yet" description="Register for an upcoming conference, workshop, or performance to see it on your schedule.">
+                <a href="{% url 'events-list' %}" class="btn-primary">Browse events</a>
+            </c-empty-state>
         {% endif %}
     </section>
 
     <section class="space-y-4">
-        <h2 class="text-xl font-semibold">Past Events</h2>
+        <h2 class="font-display text-xl font-semibold tracking-tight text-foreground">Past events</h2>
         {% if past_events %}
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {% for event in past_events %}{% include "partials/_event_card.html" %}{% endfor %}
             </div>
         {% else %}
-            <c-card class="p-8 text-center text-sm text-muted-foreground">No past events recorded.</c-card>
+            <c-empty-state title="No past events recorded" description="Events you attended previously will be archived here for future reference." />
         {% endif %}
     </section>
 
     <section class="space-y-4">
-        <h2 class="text-xl font-semibold">Payment History</h2>
+        <h2 class="font-display text-xl font-semibold tracking-tight text-foreground">Payment history</h2>
         {% partialdef participant_payments inline %}
         <c-card id="participant-payments-table" hx-get="{% querystring partial='participant_payments' page=payments_table.page.number %}" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="overflow-hidden">
-            {% with table_partial="participant_payments" table_htmx_target="#participant-payments-table" %}
+            {% with table_partial="participant_payments" table_htmx_target="#participant-payments-table" table_label="Payment history" %}
                 {% render_table payments_table %}
             {% endwith %}
         </c-card>

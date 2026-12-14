@@ -4,13 +4,12 @@
 {% block title %}Participants - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">
-    <div>
-        <h1 class="text-3xl font-bold tracking-tight">Participants</h1>
-        <p class="mt-1 text-sm text-muted-foreground">Registered attendees across your managed events.</p>
-    </div>
+<div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
+    <c-page-header title="Participants" subtitle="Registered attendees across your managed events." />
     <c-card class="overflow-hidden">
-        {% render_table participants_table %}
+        {% with table_label="Participants directory" %}
+            {% render_table participants_table %}
+        {% endwith %}
     </c-card>
 </div>
 {% endblock %}

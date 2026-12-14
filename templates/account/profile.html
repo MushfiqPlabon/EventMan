@@ -5,39 +5,43 @@
 {% block content %}
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-10">
     <c-card class="p-6 sm:p-8 space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center gap-6">
-            {% if profile.profile_picture %}
-                <img class="h-24 w-24 rounded-full object-cover border border-border" decoding="async" src="{{ profile.profile_picture.url }}" alt="{{ user.username }} profile picture">
-            {% else %}
-                <div class="flex h-24 w-24 items-center justify-center rounded-full bg-primary text-2xl font-bold text-primary-foreground">{{ user.first_name.0|default:user.username.0|upper }}</div>
-            {% endif %}
-            <div class="space-y-1">
-                <h1 class="text-2xl font-bold tracking-tight">{{ user.get_full_name|default:user.username }}</h1>
-                <p class="text-sm text-muted-foreground">@{{ user.username }}</p>
-                {% if user.email %}<p class="text-sm text-muted-foreground">{{ user.email }}</p>{% endif %}
-                {% if profile.phone_number %}<p class="text-sm text-muted-foreground">Phone: {{ profile.phone_number }}</p>{% endif %}
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-5">
+                {% if profile.profile_picture %}
+                    <img class="h-24 w-24 shrink-0 rounded-full object-cover outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10" decoding="async" src="{{ profile.profile_picture.url }}" alt="{{ user.username }} profile picture">
+                {% else %}
+                    <div class="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-primary font-display text-2xl font-bold text-primary-foreground">{{ user.first_name.0|default:user.username.0|upper }}</div>
+                {% endif %}
+                <div class="space-y-1">
+                    <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">{{ user.get_full_name|default:user.username }}</h1>
+                    <p class="text-sm text-muted-foreground">@{{ user.username }}</p>
+                    {% if user.email %}<p class="text-sm text-muted-foreground">{{ user.email }}</p>{% endif %}
+                    {% if profile.phone_number %}<p class="text-sm text-muted-foreground tabular-nums">Phone: {{ profile.phone_number }}</p>{% endif %}
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-3">
+                <a href="{% url 'profile-update' %}" class="btn-primary">Edit profile</a>
+                <a href="{% url 'account_change_password' %}" class="btn-secondary">Change password</a>
             </div>
         </div>
         {% if profile.bio %}
-            <div class="border-t border-border/60 pt-4">
-                <h2 class="text-sm font-semibold mb-1">Bio</h2>
-                <p class="text-sm text-muted-foreground">{{ profile.bio }}</p>
+            <div class="border-t border-border pt-4">
+                <h2 class="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-1.5">Biography</h2>
+                <p class="max-w-[65ch] text-sm leading-relaxed text-foreground/90">{{ profile.bio }}</p>
             </div>
         {% endif %}
-        <div class="flex flex-wrap gap-3 pt-2">
-            <a href="{% url 'profile-update' %}" class="btn-primary">Edit Profile</a>
-            <a href="{% url 'account_change_password' %}" class="btn-secondary">Change Password</a>
-        </div>
     </c-card>
 
     <section class="space-y-4">
-        <h2 class="text-xl font-semibold">Registered Events</h2>
+        <h2 class="font-display text-xl font-semibold tracking-tight text-foreground">Registered events</h2>
         {% if joined_events %}
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {% for event in joined_events %}{% include "partials/_event_card.html" %}{% endfor %}
             </div>
         {% else %}
-            <c-card class="p-8 text-center text-sm text-muted-foreground">You have not registered for any events yet.</c-card>
+            <c-empty-state title="No registered events" description="Browse the published calendar to reserve seats at upcoming gatherings.">
+                <a href="{% url 'events-list' %}" class="btn-primary">Browse events</a>
+            </c-empty-state>
         {% endif %}
     </section>
 </div>
