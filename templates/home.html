@@ -3,125 +3,130 @@
 {% block title %}{{ SITE_NAME }} — Event Publishing and Verified Ticketing{% endblock %}
 
 {% block content %}
-<div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 space-y-16">
-    <section class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
-        <div class="lg:col-span-7 space-y-6">
-            <h1 class="font-display text-4xl font-bold tracking-[-0.025em] leading-[1.08] sm:text-5xl lg:text-[3.5rem] text-foreground">
-                Discover live gatherings. Book verified seats.
-            </h1>
-            <p class="max-w-[52ch] text-base sm:text-lg leading-relaxed text-muted-foreground">
-                Browse upcoming conferences, workshops, performances, and community forums with transparent pricing, instant RSVP coordination, and confirmed admissions.
-            </p>
+<div class="space-y-16 pb-16">
+    <section class="hero-stage border-b border-border">
+        <div class="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:items-center lg:px-8">
+            <div class="lg:col-span-7 space-y-6">
+                <h1 class="font-display text-4xl font-bold tracking-[-0.025em] leading-[1.08] sm:text-5xl lg:text-[3.5rem] text-foreground">
+                    Discover live gatherings. Book verified seats.
+                </h1>
+                <p class="max-w-[52ch] text-base sm:text-lg leading-relaxed text-muted-foreground">
+                    Browse upcoming conferences, workshops, performances, and community forums with transparent pricing, instant RSVP coordination, and confirmed admissions.
+                </p>
 
-            <form method="get" action="{% url 'events-list' %}" class="flex flex-col gap-3 sm:flex-row sm:items-center max-w-xl">
-                <label for="home-search" class="sr-only">Search events by title, venue, or topic</label>
-                <div class="relative flex-1 min-w-0">
-                    <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
-                    <input id="home-search" type="search" name="search" placeholder="Search by title, venue, or topic…" class="pl-10">
-                </div>
-                <button type="submit" class="btn-primary shrink-0 px-6">Find events</button>
-            </form>
+                <form method="get" action="{% url 'events-list' %}" class="flex flex-col gap-3 sm:flex-row sm:items-center max-w-xl">
+                    <label for="home-search" class="sr-only">Search events by title, venue, or topic</label>
+                    <div class="relative flex-1 min-w-0">
+                        <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+                        <input id="home-search" type="search" name="search" placeholder="Search by title, venue, or topic…" class="pl-10 sm:pr-10">
+                        <kbd class="kbd-hint pointer-events-none hidden sm:inline-flex absolute right-3 top-1/2 -translate-y-1/2" aria-hidden="true">/</kbd>
+                    </div>
+                    <button type="submit" class="btn-primary shrink-0 px-6">Find events</button>
+                </form>
 
-            {% if top_categories %}
                 <div class="flex flex-wrap items-center gap-2 pt-1" aria-label="Popular categories">
                     {% for cat in top_categories %}
-                        <a href="{% url 'events-list' %}?category={{ cat.pk }}" class="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-accent">
+                        <a href="{% url 'events-list' %}?category={{ cat.pk }}" class="glass-pill">
                             <span>{{ cat.name }}</span>
                             <span class="tabular-nums text-muted-foreground">{{ cat.event_count }}</span>
                         </a>
                     {% endfor %}
                     {% if not user.is_authenticated %}
-                        <a href="{% url 'account_signup' %}" class="inline-flex min-h-9 items-center px-2.5 text-xs font-semibold text-primary hover:underline">Create an organizer account</a>
+                        <a href="{% url 'account_signup' %}" class="glass-pill border-primary/40 text-primary hover:bg-primary hover:text-primary-foreground">Create organizer account</a>
+                    {% else %}
+                        <a href="{% url 'dashboard-redirect' %}" class="glass-pill border-primary/40 text-primary">Open my dashboard</a>
                     {% endif %}
                 </div>
-            {% endif %}
-        </div>
+            </div>
 
-        <div class="lg:col-span-5">
-            {% if spotlight_event %}
-                <article class="card-surface overflow-hidden">
-                    <a href="{% url 'events-detail' spotlight_event.pk %}" class="group block aspect-[16/10] w-full overflow-hidden bg-muted">
-                        {% if spotlight_event.image %}
-                            <img src="{{ spotlight_event.image.url }}" alt="{{ spotlight_event.name }}" class="h-full w-full object-cover outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 transition-transform duration-300 ease-[var(--ease-out)] motion-safe:group-hover:scale-[1.02]" decoding="async">
-                        {% else %}
-                            <div class="flex h-full w-full flex-col justify-between bg-secondary">
-                                <div class="bg-primary px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-primary-foreground">
-                                    {{ spotlight_event.category.name|default:"Featured programme" }}
-                                </div>
-                                <div class="flex flex-1 items-end justify-between p-5">
-                                    <div>
-                                        <p class="font-display text-4xl font-bold tabular-nums leading-none text-foreground">{{ spotlight_event.date|date:"d" }}</p>
-                                        <p class="mt-1 text-xs font-semibold uppercase tracking-[0.08em] text-primary">{{ spotlight_event.date|date:"M Y" }}</p>
+            <div class="lg:col-span-5">
+                {% if spotlight_event %}
+                    <article class="card-surface card-interactive overflow-hidden">
+                        <a href="{% url 'events-detail' spotlight_event.pk %}" class="group block aspect-[16/10] w-full overflow-hidden bg-muted">
+                            {% if spotlight_event.image %}
+                                <img src="{{ spotlight_event.image.url }}" alt="{{ spotlight_event.name }}" class="h-full w-full object-cover outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 transition-transform duration-300 ease-[var(--ease-out)] motion-safe:group-hover:scale-[1.02]" decoding="async">
+                            {% else %}
+                                <div class="flex h-full w-full flex-col justify-between bg-secondary">
+                                    <div class="bg-primary px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-primary-foreground">
+                                        {{ spotlight_event.category.name|default:"Featured programme" }}
                                     </div>
-                                    <span class="text-xs font-medium text-muted-foreground">{{ spotlight_event.location|truncatechars:32 }}</span>
+                                    <div class="flex flex-1 items-end justify-between p-5">
+                                        <div>
+                                            <p class="font-display text-4xl font-bold tabular-nums leading-none text-foreground">{{ spotlight_event.date|date:"d" }}</p>
+                                            <p class="mt-1 text-xs font-semibold uppercase tracking-[0.08em] text-primary">{{ spotlight_event.date|date:"M Y" }}</p>
+                                        </div>
+                                        <span class="text-xs font-medium text-muted-foreground">{{ spotlight_event.location|truncatechars:32 }}</span>
+                                    </div>
                                 </div>
+                            {% endif %}
+                        </a>
+                        <div class="p-6 space-y-4">
+                            <div class="flex items-center justify-between gap-3">
+                                <c-date-stamp :date="spotlight_event.date" compact="true" />
+                                <span class="text-xs font-medium text-muted-foreground tabular-nums">{{ spotlight_event.time|time:"g:i A" }}</span>
                             </div>
-                        {% endif %}
-                    </a>
-                    <div class="p-6 space-y-4">
-                        <div class="flex items-center justify-between gap-3">
-                            <c-date-stamp :date="spotlight_event.date" compact="true" />
-                            <span class="text-xs font-medium text-muted-foreground tabular-nums">{{ spotlight_event.time|time:"g:i A" }}</span>
+                            <div class="space-y-1.5">
+                                <h2 class="font-display text-xl font-bold leading-snug tracking-tight text-foreground">
+                                    <a href="{% url 'events-detail' spotlight_event.pk %}" class="hover:text-primary transition-colors">{{ spotlight_event.name }}</a>
+                                </h2>
+                                <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                    <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
+                                    <span class="min-w-0 truncate">{{ spotlight_event.location }}</span>
+                                </p>
+                            </div>
+                            <div class="ticket-stub flex items-center justify-between gap-3">
+                                <span class="font-display text-lg font-bold tabular-nums text-foreground">{% if spotlight_event.is_free %}Free{% else %}{{ CURRENCY_SYMBOL }}{{ spotlight_event.ticket_price|floatformat:2 }}{% endif %}</span>
+                                <a href="{% url 'events-detail' spotlight_event.pk %}" class="btn-secondary">View spotlight</a>
+                            </div>
                         </div>
-                        <div class="space-y-1.5">
-                            <h2 class="font-display text-xl font-bold leading-snug tracking-tight text-foreground">
-                                <a href="{% url 'events-detail' spotlight_event.pk %}" class="hover:text-primary transition-colors">{{ spotlight_event.name }}</a>
-                            </h2>
-                            <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
-                                <span class="min-w-0 truncate">{{ spotlight_event.location }}</span>
-                            </p>
-                        </div>
-                        <div class="flex items-center justify-between gap-3 border-t border-border pt-4">
-                            <span class="font-display text-lg font-bold tabular-nums text-foreground">{% if spotlight_event.is_free %}Free{% else %}{{ CURRENCY_SYMBOL }}{{ spotlight_event.ticket_price|floatformat:2 }}{% endif %}</span>
-                            <a href="{% url 'events-detail' spotlight_event.pk %}" class="btn-secondary">View spotlight</a>
-                        </div>
-                    </div>
-                </article>
-            {% else %}
-                <c-empty-state title="No upcoming events scheduled" description="New conferences, workshops, and community sessions will appear here once published by organizers.">
-                    <a href="{% url 'events-list' %}" class="btn-secondary">View archive</a>
-                    {% if is_organizer %}<a href="{% url 'events-create' %}" class="btn-primary">Create event</a>{% endif %}
-                </c-empty-state>
+                    </article>
+                {% else %}
+                    <c-empty-state title="No upcoming events scheduled" description="New conferences, workshops, and community sessions will appear here once published by organizers.">
+                        <a href="{% url 'events-list' %}" class="btn-secondary">View archive</a>
+                        {% if is_organizer %}<a href="{% url 'events-create' %}" class="btn-primary">Create event</a>{% endif %}
+                    </c-empty-state>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-16">
+        <section aria-label="Platform statistics" class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-display text-xl font-semibold tracking-tight text-foreground">Programme snapshot</h2>
+                <c-live-toggle target="#live-stats-panel" />
+            </div>
+            {% partialdef live_stats inline %}
+            <div id="live-stats-panel" hx-get="{% url 'home' %}?partial=live_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <c-stat-card label="Published events" :value="stats.total_events" />
+                <c-stat-card label="Categories" :value="stats.total_categories" />
+                <c-stat-card label="Tickets sold" :value="stats.total_tickets_sold" />
+            </div>
+            {% endpartialdef %}
+        </section>
+
+        <section class="space-y-6">
+            <div class="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
+                <div>
+                    <h2 class="font-display text-2xl font-bold tracking-tight text-foreground">Upcoming schedule</h2>
+                    <p class="mt-1 text-sm text-muted-foreground">Open registrations and upcoming ticketed sessions.</p>
+                </div>
+                <a href="{% url 'events-list' %}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+                    <span>Browse all events</span>
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                </a>
+            </div>
+            {% if upcoming_events %}
+                <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    {% for event in upcoming_events %}{% include "partials/_event_card.html" %}{% endfor %}
+                </div>
+            {% elif spotlight_event %}
+                <c-card class="p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <p class="text-sm text-muted-foreground">Explore the full published directory, including past sessions and topical categories.</p>
+                    <a href="{% url 'events-list' %}" class="btn-secondary shrink-0">Open event directory</a>
+                </c-card>
             {% endif %}
-        </div>
-    </section>
-
-    <section aria-label="Platform statistics" class="space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-display text-xl font-semibold tracking-tight text-foreground">Programme snapshot</h2>
-            <c-live-toggle target="#live-stats-panel" />
-        </div>
-        {% partialdef live_stats inline %}
-        <div id="live-stats-panel" hx-get="{% url 'home' %}?partial=live_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <c-stat-card label="Published events" :value="stats.total_events" />
-            <c-stat-card label="Categories" :value="stats.total_categories" />
-            <c-stat-card label="Tickets sold" :value="stats.total_tickets_sold" />
-        </div>
-        {% endpartialdef %}
-    </section>
-
-    <section class="space-y-6">
-        <div class="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
-            <div>
-                <h2 class="font-display text-2xl font-bold tracking-tight text-foreground">Upcoming schedule</h2>
-                <p class="mt-1 text-sm text-muted-foreground">Open registrations and upcoming ticketed sessions.</p>
-            </div>
-            <a href="{% url 'events-list' %}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
-                <span>Browse all events</span>
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
-            </a>
-        </div>
-        {% if upcoming_events %}
-            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {% for event in upcoming_events %}{% include "partials/_event_card.html" %}{% endfor %}
-            </div>
-        {% elif spotlight_event %}
-            <c-card class="p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <p class="text-sm text-muted-foreground">Explore the full published directory, including past sessions and topical categories.</p>
-                <a href="{% url 'events-list' %}" class="btn-secondary shrink-0">Open event directory</a>
-            </c-card>
-        {% endif %}
-    </section>
+        </section>
+    </div>
 </div>
 {% endblock %}

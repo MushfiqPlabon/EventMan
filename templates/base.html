@@ -9,8 +9,11 @@
     <script nonce="{{ csp_nonce }}">
         try {
             var t = localStorage.getItem("theme");
-            if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches)) {
-                document.documentElement.classList.add("dark");
+            var root = document.documentElement.classList;
+            if (t === "neon") {
+                root.add("dark", "neon");
+            } else if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches)) {
+                root.add("dark");
             }
         } catch (e) {}
     </script>
@@ -19,12 +22,17 @@
     <script src="{% static 'app.js' %}" defer></script>
 </head>
 <body class="relative min-h-dvh flex flex-col bg-background text-foreground font-sans antialiased" data-toast-duration="{{ TOAST_DURATION_MS }}" data-max-upload-bytes="{{ MAX_UPLOAD_IMAGE_BYTES }}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+    <div class="ambient-canvas" aria-hidden="true">
+        <span class="ambient-orb-1"></span>
+        <span class="ambient-orb-2"></span>
+        <span class="ambient-orb-3"></span>
+    </div>
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn-primary">Skip to content</a>
     <div id="global-progress-bar" aria-hidden="true"></div>
     <div id="toast-container" class="fixed top-20 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0" aria-live="polite"></div>
 
-    <header class="sticky top-0 z-40 w-full border-b border-border bg-background/90 backdrop-blur-md">
-        <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <header class="sticky top-0 z-40 w-full px-0 md:px-4 md:pt-3">
+        <div class="glass-chrome mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 border-b border-border px-4 sm:px-6 md:rounded-2xl md:border lg:px-8">
             <div class="flex items-center gap-6">
                 <a href="{% url 'home' %}" class="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-foreground hover:text-primary transition-colors">
                     <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground" aria-hidden="true">
@@ -33,22 +41,55 @@
                     <span>{{ SITE_NAME }}</span>
                 </a>
                 <nav class="hidden md:flex items-center gap-1 text-sm font-medium" aria-label="Primary">
-                    {% include "partials/_nav_links.html" with section="primary" link_cls="rounded-md px-3 py-2 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" %}
+                    {% include "partials/_nav_links.html" with section="primary" link_cls="rounded-lg px-3 py-2 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" %}
                 </nav>
             </div>
             <div class="flex items-center gap-2">
                 <div class="hidden md:flex items-center gap-2 text-sm font-medium">
-                    {% include "partials/_nav_links.html" with section="auth" link_cls="rounded-md px-3 py-2 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" %}
+                    {% include "partials/_nav_links.html" with section="auth" link_cls="rounded-lg px-3 py-2 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" %}
                 </div>
-                <button id="darkModeToggle" type="button" aria-label="Toggle color theme" aria-pressed="false" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-accent">
-                    <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
-                    <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+                <button id="themeMenuTrigger" type="button" popovertarget="theme-menu" aria-label="Choose color theme" aria-haspopup="menu" data-active-theme="light" class="btn-secondary h-11 w-11 shrink-0 p-0">
+                    <svg data-theme-icon="light" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+                    <svg data-theme-icon="dark" class="hidden h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+                    <svg data-theme-icon="neon" class="hidden h-4 w-4 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m13 2-8 12h7l-1 8 8-12h-7l1-8z"/></svg>
                 </button>
-                <button type="button" popovertarget="mobile-nav" aria-label="Toggle navigation menu" class="md:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-accent">
+                <div id="theme-menu" popover="auto" role="menu" aria-label="Color theme" class="glass-popover m-0 ml-auto mt-16 md:mt-20 mr-4 w-56 rounded-2xl border border-border p-1.5 text-card-foreground space-y-1 text-sm">
+                    <button type="button" role="menuitemradio" aria-checked="true" data-theme-choice="light" class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent aria-[checked=true]:bg-accent aria-[checked=true]:font-semibold">
+                        <span class="flex items-center gap-2.5">
+                            <span class="theme-swatch-light" aria-hidden="true"></span>
+                            <span>
+                                <span class="block text-foreground leading-tight">Light</span>
+                                <span class="block text-[11px] font-normal text-muted-foreground">Liquid crystal</span>
+                            </span>
+                        </span>
+                        <svg data-theme-check class="h-4 w-4 shrink-0 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    </button>
+                    <button type="button" role="menuitemradio" aria-checked="false" data-theme-choice="dark" class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent aria-[checked=true]:bg-accent aria-[checked=true]:font-semibold">
+                        <span class="flex items-center gap-2.5">
+                            <span class="theme-swatch-dark" aria-hidden="true"></span>
+                            <span>
+                                <span class="block text-foreground leading-tight">Dark</span>
+                                <span class="block text-[11px] font-normal text-muted-foreground">Smoked obsidian</span>
+                            </span>
+                        </span>
+                        <svg data-theme-check class="h-4 w-4 shrink-0 text-primary opacity-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    </button>
+                    <button type="button" role="menuitemradio" aria-checked="false" data-theme-choice="neon" class="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent aria-[checked=true]:bg-accent aria-[checked=true]:font-semibold">
+                        <span class="flex items-center gap-2.5">
+                            <span class="theme-swatch-neon" aria-hidden="true"></span>
+                            <span>
+                                <span class="block text-foreground leading-tight">Neon</span>
+                                <span class="block text-[11px] font-normal text-muted-foreground">NeonBar glow</span>
+                            </span>
+                        </span>
+                        <svg data-theme-check class="h-4 w-4 shrink-0 text-primary opacity-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    </button>
+                </div>
+                <button type="button" popovertarget="mobile-nav" aria-label="Toggle navigation menu" class="btn-secondary md:hidden h-11 w-11 shrink-0 p-0">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
-                <nav id="mobile-nav" popover="auto" class="m-0 ml-auto mt-16 mr-4 w-64 rounded-xl border border-border bg-card p-2 text-card-foreground shadow-lg space-y-1 text-sm font-medium" aria-label="Mobile Navigation">
-                    {% include "partials/_nav_links.html" with section="mobile" link_cls="block rounded-lg px-3 py-2.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" %}
+                <nav id="mobile-nav" popover="auto" class="glass-popover m-0 ml-auto mt-16 mr-4 w-64 rounded-2xl border border-border p-2 text-card-foreground space-y-1 text-sm font-medium" aria-label="Mobile Navigation">
+                    {% include "partials/_nav_links.html" with section="mobile" link_cls="block rounded-xl px-3 py-2.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors" %}
                 </nav>
             </div>
         </div>
@@ -93,7 +134,7 @@
         {% block main %}{% block content %}{% endblock %}{% endblock %}
     </main>
 
-    <footer class="border-t border-border bg-card/60">
+    <footer class="glass-chrome border-t border-border">
         <div class="mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-12 sm:px-6 md:grid-cols-4 lg:px-8">
             <div class="col-span-2 md:col-span-1 space-y-2.5">
                 <a href="{% url 'home' %}" class="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-foreground">

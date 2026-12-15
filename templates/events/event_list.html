@@ -8,22 +8,80 @@
         {% if is_organizer %}<a href="{% url 'events-create' %}" class="btn-primary">Create event</a>{% endif %}
     </c-page-header>
 
-    <div class="rounded-xl border border-border bg-card p-4 sm:p-5">
-        <form method="get" action="{% url 'events-list' %}" hx-get="{% url 'events-list' %}" hx-target="#event-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="input changed delay:300ms from:input, change from:select" hx-indicator="#search-indicator, #event-results" class="grid grid-cols-1 gap-4 md:grid-cols-3 items-end">
-            {% for field in filterset.form %}
-                <div class="space-y-1.5">
-                    <label for="{{ field.id_for_label }}" class="block text-sm font-medium text-foreground">{{ field.label }}</label>
-                    {{ field }}
-                </div>
-            {% endfor %}
+    <div class="card-surface p-4 sm:p-5">
+        <form id="event-filter-form" method="get" action="{% url 'events-list' %}" hx-get="{% url 'events-list' %}" hx-target="#event-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="input changed delay:250ms from:#id_search, submit" hx-indicator="#search-indicator, #event-results" class="space-y-2">
+            <label for="id_search" class="sr-only">Search events by title, venue, or topic</label>
+            <div class="relative">
+                <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+                <input id="id_search" type="search" name="search" value="{{ request.GET.search|default:'' }}" placeholder="Search by title, venue, or topic…" class="pl-10 sm:pr-10">
+                <kbd class="kbd-hint pointer-events-none hidden sm:inline-flex absolute right-3 top-1/2 -translate-y-1/2" aria-hidden="true">/</kbd>
+            </div>
+            <input id="active-category-input" type="hidden" name="category" value="{{ request.GET.category|default:'' }}">
+            <input id="active-schedule-input" type="hidden" name="date_filter" value="{{ request.GET.date_filter|default:'' }}">
         </form>
-        <div id="search-indicator" class="htmx-indicator mt-3 text-xs font-medium text-muted-foreground">Updating results…</div>
+        <div id="search-indicator" class="htmx-indicator mt-2 text-xs font-medium text-muted-foreground">Updating results…</div>
     </div>
 
     {% partialdef event_grid inline %}
-    <div id="event-results" class="htmx-busy-target space-y-6">
+    <div id="event-results" class="htmx-busy-target htmx-reveal space-y-6">
+        {% if request.htmx %}
+            <input id="active-category-input" type="hidden" name="category" value="{{ request.GET.category|default:'' }}" hx-swap-oob="true">
+            <input id="active-schedule-input" type="hidden" name="date_filter" value="{{ request.GET.date_filter|default:'' }}" hx-swap-oob="true">
+        {% endif %}
+
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Schedule filter">
+                {% for code, label in schedule_choices %}
+                    {% with active_date=request.GET.date_filter|default:'' %}
+                    <a href="{% querystring date_filter=code|default:None page=None %}"
+                       hx-get="{% querystring date_filter=code|default:None page=None %}"
+                       hx-target="#event-results"
+                       hx-swap="outerHTML"
+                       hx-push-url="true"
+                       hx-indicator="#global-progress-bar, #event-results"
+                       {% if active_date == code %}aria-current="true"{% endif %}
+                       class="glass-pill">
+                        {{ label }}
+                    </a>
+                    {% endwith %}
+                {% endfor %}
+            </div>
+
+            {% if filter_categories %}
+                <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Category filter">
+                    {% with active_cat=request.GET.category|default:'' %}
+                    <a href="{% querystring category=None page=None %}"
+                       hx-get="{% querystring category=None page=None %}"
+                       hx-target="#event-results"
+                       hx-swap="outerHTML"
+                       hx-push-url="true"
+                       hx-indicator="#global-progress-bar, #event-results"
+                       {% if not active_cat %}aria-current="true"{% endif %}
+                       class="glass-pill">
+                        All categories
+                    </a>
+                    {% for cat in filter_categories %}
+                        {% with cat_str=cat.pk|stringformat:"s" %}
+                        <a href="{% querystring category=cat.pk page=None %}"
+                           hx-get="{% querystring category=cat.pk page=None %}"
+                           hx-target="#event-results"
+                           hx-swap="outerHTML"
+                           hx-push-url="true"
+                           hx-indicator="#global-progress-bar, #event-results"
+                           {% if active_cat == cat_str %}aria-current="true"{% endif %}
+                           class="glass-pill">
+                            <span>{{ cat.name }}</span>
+                            <span class="tabular-nums opacity-75">{{ cat.event_count }}</span>
+                        </a>
+                        {% endwith %}
+                    {% endfor %}
+                    {% endwith %}
+                </div>
+            {% endif %}
+        </div>
+
         {% if request.GET.search or request.GET.category or request.GET.date_filter %}
-            <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-secondary/60 px-4 py-2.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/75 px-4 py-2.5 text-xs">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="font-medium text-foreground tabular-nums">{{ page_obj.paginator.count }} result{{ page_obj.paginator.count|pluralize }}</span>
                     {% if request.GET.search %}

@@ -50,9 +50,29 @@ class EventCRUDView(ManagedCRUDView):
             return ["events/event_list.html#event_grid"]
         return super().get_template_names()
 
+    @staticmethod
+    def _list_filter_context() -> dict[str, Any]:
+        return {
+            "filter_categories": list(
+                Category.objects.annotate(
+                    event_count=Count("event", filter=Q(event__status=Event.Status.PUBLISHED))
+                )
+                .filter(event_count__gt=0)
+                .order_by("name")
+            ),
+            "schedule_choices": (
+                ("", "All dates"),
+                ("upcoming", "Upcoming"),
+                ("today", "Today"),
+                ("past", "Past"),
+            ),
+        }
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = cast(dict[str, Any], super().get_context_data(**kwargs))
-        if self.role == Role.DETAIL:
+        if self.role == Role.LIST:
+            context.update(self._list_filter_context())
+        elif self.role == Role.DETAIL:
             event = cast(Event, self.object)
             user = self.request.user
             limit = int(settings.RECENT_PARTICIPANTS_LIMIT)

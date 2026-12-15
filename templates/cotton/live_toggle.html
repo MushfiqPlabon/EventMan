@@ -1,5 +1,5 @@
 <c-vars target="" />
-<button type="button" data-live-poll-toggle{% if target %} data-poll-target="{{ target }}"{% endif %} aria-pressed="false" class="inline-flex min-h-9 items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent">
-    <span data-live-poll-dot class="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden="true"></span>
+<button type="button" data-live-poll-toggle{% if target %} data-poll-target="{{ target }}"{% endif %} aria-pressed="false" class="glass-pill">
+    <span data-live-poll-dot class="h-2 w-2 shrink-0 rounded-full bg-success live-pulse" aria-hidden="true"></span>
     <span data-live-poll-label>Live updates</span>
 </button>

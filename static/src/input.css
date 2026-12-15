@@ -363,6 +363,17 @@
     transform: scale(0.96);
   }
 
+  .glass-pill[aria-current="true"] {
+    @apply border-primary bg-primary text-primary-foreground font-semibold;
+  }
+
+  .neon .glass-pill[aria-current="true"] {
+    background-image: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-violet) 100%);
+    color: #050914;
+    border-color: transparent;
+    box-shadow: 0 0 14px rgba(0, 224, 255, 0.35);
+  }
+
   .ticket-stub {
     @apply border-t-2 border-dashed border-border pt-4;
   }
