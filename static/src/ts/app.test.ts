@@ -84,9 +84,10 @@ describe("EventMan TypeScript Controllers", () => {
   it("SearchShortcutController focuses search input on / outside text fields and cancels default", () => {
     new SearchShortcutController(doc).attach();
     const search = doc.getElementById("id_search") as HTMLInputElement;
-    const ev = new win.KeyboardEvent("keydown", { key: "/", cancelable: true }) as unknown as KeyboardEvent;
-    doc.dispatchEvent(ev);
-    expect(ev.defaultPrevented).toBe(true);
+    const down = new win.KeyboardEvent("keydown", { key: "/", cancelable: true }) as unknown as KeyboardEvent;
+    doc.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    doc.dispatchEvent(new win.KeyboardEvent("keyup", { key: "/" }) as unknown as KeyboardEvent);
     expect(doc.activeElement).toBe(search);
   });
 

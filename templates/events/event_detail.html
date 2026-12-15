@@ -90,7 +90,7 @@
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <h2 class="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">Admission</h2>
-                        <p class="mt-1 font-display text-3xl font-bold tabular-nums text-foreground">{% if event.is_free %}Free{% else %}{{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }}{% endif %}</p>
+                        <p class="neon-metric mt-1 font-display text-3xl font-bold tabular-nums text-foreground">{% if event.is_free %}Free{% else %}{{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }}{% endif %}</p>
                     </div>
                     <c-date-stamp :date="event.date" />
                 </div>

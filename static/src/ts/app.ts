@@ -305,19 +305,30 @@ export class CopyLinkController {
 export class SearchShortcutController {
   constructor(private readonly doc: Document) {}
 
+  private findTarget(ev: KeyboardEvent): HTMLInputElement | null {
+    if (ev.key !== "/" || ev.metaKey || ev.ctrlKey || ev.altKey) return null;
+    const active = this.doc.activeElement as HTMLElement | null;
+    const tag = active?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active?.isContentEditable) return null;
+    return (this.doc.getElementById("id_search") ??
+      this.doc.getElementById("home-search")) as HTMLInputElement | null;
+  }
+
   attach(): void {
     this.doc.addEventListener(
       "keydown",
       (ev) => {
-        if (ev.key !== "/" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-        const active = this.doc.activeElement as HTMLElement | null;
-        const tag = active?.tagName;
-        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active?.isContentEditable) return;
-        const search = (this.doc.getElementById("id_search") ??
-          this.doc.getElementById("home-search")) as HTMLInputElement | null;
-        if (!search) return;
+        if (!this.findTarget(ev)) return;
         ev.preventDefault();
         ev.stopPropagation();
+      },
+      true
+    );
+    this.doc.addEventListener(
+      "keyup",
+      (ev) => {
+        const search = this.findTarget(ev);
+        if (!search) return;
         search.focus();
         search.select();
       },

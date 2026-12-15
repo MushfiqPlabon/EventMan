@@ -36,7 +36,7 @@
         </p>
         <p class="mt-3 mb-4 flex-1 text-sm leading-relaxed text-muted-foreground line-clamp-2">{{ event.description }}</p>
         <div class="ticket-stub flex items-center justify-between gap-3">
-            <span class="font-display text-base font-bold tabular-nums text-foreground">{% if event.is_free %}Free{% else %}{{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }}{% endif %}</span>
+            <span class="neon-metric font-display text-base font-bold tabular-nums text-foreground">{% if event.is_free %}Free{% else %}{{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }}{% endif %}</span>
             <a href="{% url 'events-detail' event.pk %}" class="btn-secondary">View event</a>
         </div>
     </div>

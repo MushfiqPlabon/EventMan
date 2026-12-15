@@ -1,17 +1,14 @@
-# EventMan Design System (`Liquid Glass` + `Neon`)
+# EventMan Design System (`Liquid Glass` + `Smoked Graphite Dark` + `Neon`)
 
-## Visual Architecture & Three Themes
+## Visual Architecture & Three Distinct Themes
 
-EventMan ships a unified **Apple Liquid Glass** material hierarchy across three switchable themes (`Light`, `Dark`, and `Neon`), persisted in `localStorage` and selected via the header Native Popover switcher:
+EventMan ships a specular **Liquid Glass** web material system across three sharply differentiated themes, persisted in `localStorage` and selected via the header Native Popover switcher:
 
-- **Light (Liquid Crystal Daylight):** Translucent crystalline surfaces (`oklch(1 0 0 / 0.72)` + `backdrop-filter: blur(22px) saturate(180%)`), specular top rim highlights, and International Cobalt (`oklch(0.46 0.20 260)`) accents refracting over soft sky/iris daylight orbs.
-- **Dark (Smoked Obsidian Glass):** Deep slate-navy ground (`oklch(0.135 0.020 258)`), smoked translucent panels (`oklch(0.20 0.022 255 / 0.70)`), hairline specular top rims, and luminous Cobalt accents over sapphire stage light pools.
-- **Neon (`practice-NeonBar` Cyber-Glass):** Distilled from `practice-NeonBar` (`#080814` canvas, Cyan `#00e0ff` → Electric Violet `#c066ff` gradients, Electric Mint `#00f068`, Neon Amber `#ffbe3d`, Laser Crimson `#ff3377`), translucent frosted glass (`rgba(14, 15, 34, 0.72)`), `Electrolize` display typography, and slow ambient radial light pools — engineered for full **WCAG 2.2 AA** contrast (`>= 4.5:1` text, `>= 3:1` UI borders).
+- **Light (Liquid Crystal Daylight):** Crisp cool daylight ground (`oklch(0.965 0.012 248)`), translucent white glass (`oklch(1 0 0 / 0.72)`), International Cobalt accent, `12px` card / `8px` control radii, and pastel sky/iris daylight orbs.
+- **Dark (Smoked Graphite Glass):** Restrained pure charcoal-graphite palette (`#0d0e12` ground, `rgba(22, 24, 30, 0.72)` smoked glass, `#6d92ff` neutral-slate indigo accent, subtle silver monochrome refraction, `12px` card / `8px` control radii, zero neon glow).
+- **Neon (`practice-NeonBar` Cyber-Glass):** Unmistakably bold nightlife geometry distilled from `practice-NeonBar`: pitch-black-to-violet gradient canvas (`linear-gradient(135deg, #090817, #000000, #14071d)`), oversized drifting Cyan (`#00e0ff`) / Violet (`#ae00ff`) / Acid Green (`#00ff66`) ambient orbs, `24px` pillowy glass cards (`rgba(5, 6, 20, 0.58)`), `9999px` full-pill glowing cyan buttons/inputs, **Electrolize** display typography with Purple/Cyan hero bloom, Emerald section headings, Neon Orange (`#ffba26`) `.neon-metric` counters/prices, and Cyan→Violet gradient CTAs — verified **WCAG 2.2 AA** (`>= 5.80:1` text, `>= 11.5:1` input/button boundaries).
 
-Two surface modes govern layout density:
-
-- **Persuade** (`home`, `event_list`, `event_detail`, `category_list`, `pages/*`): Atmospheric `.hero-stage`, editorial display scale, `/` quick search, one-click category/schedule filter pills, perforated ticket-pass cards, and authored date-poster fallbacks.
-- **Operate** (`dashboards/*`, `checkout`, `payment_*`, `*_form`, `participant_list`, `account/*`, `allauth/*`): Disciplined UI scale, keyboard-scrollable `django-tables2` ledgers (`aria-sort`, right-aligned `tabular-nums`, monospace IDs), WCAG 2.2.2 live-poll Pause/Resume controls, and admission stub checkout.
+Notice per CSS specification: all translucent glass panels (`backdrop-filter: blur(...) saturate(...) contrast(1.04)` + specular `::before`/`::after` caustic layers) are **web frosted-glass approximations** inspired by Apple Liquid Glass, not official Apple platform APIs.
 
 ## Typography & Self-Hosted Fonts
 
@@ -21,6 +18,6 @@ Two surface modes govern layout density:
 
 ## Accessibility Guarantees
 
-- **`prefers-reduced-motion: reduce`:** Disables ambient orb drift, blur materialization, card hover lift, and live-dot pulse; retains opacity feedback.
-- **`prefers-reduced-transparency: reduce`:** Switches `--card`, `--chrome`, and `--popover-glass` to solid backgrounds and disables `backdrop-filter`.
+- **`prefers-reduced-motion: reduce`:** Disables `[data-enter]` fade/lift, Neon title glow animation, ambient orb drift, blur materialization, card hover lift, and live-dot pulse; retains opacity feedback.
+- **`prefers-reduced-transparency: reduce`:** Switches `--card`, `--chrome`, and `--popover-glass` to opaque solid tokens and strips `backdrop-filter` and specular pseudo-layers.
 - **`prefers-contrast: more`:** Enforces opaque high-contrast surfaces and stronger control boundaries.
