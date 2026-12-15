@@ -13,7 +13,7 @@
             <label for="id_search" class="sr-only">Search events by title, venue, or topic</label>
             <div class="relative">
                 <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
-                <input id="id_search" type="search" name="search" value="{{ request.GET.search|default:'' }}" placeholder="Search by title, venue, or topic…" class="pl-10 sm:pr-10">
+                <input id="id_search" type="search" name="search" value="{{ request.GET.search|default:'' }}" placeholder="Search events…" class="pl-10 sm:pr-10">
                 <kbd class="kbd-hint pointer-events-none hidden sm:inline-flex absolute right-3 top-1/2 -translate-y-1/2" aria-hidden="true">/</kbd>
             </div>
             <input id="active-category-input" type="hidden" name="category" value="{{ request.GET.category|default:'' }}">

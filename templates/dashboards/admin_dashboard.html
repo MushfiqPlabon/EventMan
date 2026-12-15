@@ -11,7 +11,7 @@
 
     <div id="admin-live-scope" class="space-y-10">
         {% partialdef admin_stats inline %}
-        <div id="admin-stats-cards" hx-get="{% url 'admin-dashboard' %}?partial=admin_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div id="admin-stats-cards" hx-get="{% url 'admin-dashboard' %}?partial=admin_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <c-stat-card label="Total revenue" value="{{ CURRENCY_SYMBOL }}{{ stats.total_revenue|floatformat:2 }}" />
             <c-stat-card label="Tickets sold" :value="stats.total_tickets_sold" />
             <c-stat-card label="Total events" :value="stats.total_events" />
@@ -22,7 +22,7 @@
         <section class="space-y-4">
             <h2 class="font-display text-xl font-semibold tracking-tight text-foreground">Recent payments</h2>
             {% partialdef admin_payments inline %}
-            <c-card id="admin-payments-table" hx-get="{% querystring partial='admin_payments' page=payments_table.page.number %}" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="overflow-hidden">
+            <c-card id="admin-payments-table" hx-get="{% querystring partial='admin_payments' page=payments_table.page.number %}" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" class="overflow-hidden">
                 {% with table_partial="admin_payments" table_htmx_target="#admin-payments-table" table_label="Recent payments" %}
                     {% render_table payments_table %}
                 {% endwith %}

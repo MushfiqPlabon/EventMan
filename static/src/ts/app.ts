@@ -306,18 +306,23 @@ export class SearchShortcutController {
   constructor(private readonly doc: Document) {}
 
   attach(): void {
-    this.doc.addEventListener("keydown", (ev) => {
-      if (ev.key !== "/" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-      const active = this.doc.activeElement as HTMLElement | null;
-      const tag = active?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active?.isContentEditable) return;
-      const search = (this.doc.getElementById("id_search") ??
-        this.doc.getElementById("home-search")) as HTMLInputElement | null;
-      if (!search) return;
-      ev.preventDefault();
-      search.focus();
-      search.select();
-    });
+    this.doc.addEventListener(
+      "keydown",
+      (ev) => {
+        if (ev.key !== "/" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+        const active = this.doc.activeElement as HTMLElement | null;
+        const tag = active?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active?.isContentEditable) return;
+        const search = (this.doc.getElementById("id_search") ??
+          this.doc.getElementById("home-search")) as HTMLInputElement | null;
+        if (!search) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        search.focus();
+        search.select();
+      },
+      true
+    );
   }
 }
 

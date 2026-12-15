@@ -72,7 +72,7 @@ def test_home_htmx_live_stats_retains_polling_without_global_indicator(
     assert response.status_code == 200
     body = response.content.decode()
     assert 'id="live-stats-panel"' in body
-    assert 'hx-indicator="none"' in body
+    assert "#global-progress-bar" not in body
     assert "every " in body
 
 
@@ -342,6 +342,8 @@ def test_ui_accessibility_csp_and_built_font_assets(
 ) -> None:
     events_html = client.get(reverse("events-list")).content.decode()
     assert 'aria-current="page"' in events_html
+    assert "date_filter=upcoming" in events_html
+    assert "partial=" not in events_html
 
     invalid_contact = client.post(
         reverse("contact"),
@@ -354,6 +356,9 @@ def test_ui_accessibility_csp_and_built_font_assets(
     baker.make(Event, organizer=organizer_user, status=Event.Status.PUBLISHED)
     home_html = client.get(reverse("home")).content.decode()
     assert "data-live-poll-toggle" in home_html
+    assert 'id="themeMenuTrigger"' in home_html
+    assert 'id="theme-menu"' in home_html
+    assert 'data-theme-choice="neon"' in home_html
 
     client.force_login(admin_user)
     sorted_admin = client.get(
@@ -395,6 +400,9 @@ def test_ui_accessibility_csp_and_built_font_assets(
     dist_dir = Path(__file__).resolve().parents[2] / "static" / "dist"
     assert (dist_dir / "fonts" / "bricolage-grotesque-latin.woff2").is_file()
     assert (dist_dir / "fonts" / "public-sans-latin.woff2").is_file()
+    assert (dist_dir / "fonts" / "electrolize-latin.woff2").is_file()
     css_text = (dist_dir / "output.css").read_text(encoding="utf-8")
     assert "./fonts/bricolage-grotesque-latin.woff2" in css_text
     assert "./fonts/public-sans-latin.woff2" in css_text
+    assert "./fonts/electrolize-latin.woff2" in css_text
+    assert "prefers-reduced-transparency" in css_text

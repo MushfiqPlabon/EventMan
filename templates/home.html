@@ -18,7 +18,7 @@
                     <label for="home-search" class="sr-only">Search events by title, venue, or topic</label>
                     <div class="relative flex-1 min-w-0">
                         <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
-                        <input id="home-search" type="search" name="search" placeholder="Search by title, venue, or topic…" class="pl-10 sm:pr-10">
+                        <input id="home-search" type="search" name="search" placeholder="Search events…" class="pl-10 sm:pr-10">
                         <kbd class="kbd-hint pointer-events-none hidden sm:inline-flex absolute right-3 top-1/2 -translate-y-1/2" aria-hidden="true">/</kbd>
                     </div>
                     <button type="submit" class="btn-primary shrink-0 px-6">Find events</button>
@@ -97,7 +97,7 @@
                 <c-live-toggle target="#live-stats-panel" />
             </div>
             {% partialdef live_stats inline %}
-            <div id="live-stats-panel" hx-get="{% url 'home' %}?partial=live_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div id="live-stats-panel" hx-get="{% url 'home' %}?partial=live_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <c-stat-card label="Published events" :value="stats.total_events" />
                 <c-stat-card label="Categories" :value="stats.total_categories" />
                 <c-stat-card label="Tickets sold" :value="stats.total_tickets_sold" />

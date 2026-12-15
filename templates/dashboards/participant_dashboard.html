@@ -37,7 +37,7 @@
     <section class="space-y-4">
         <h2 class="font-display text-xl font-semibold tracking-tight text-foreground">Payment history</h2>
         {% partialdef participant_payments inline %}
-        <c-card id="participant-payments-table" hx-get="{% querystring partial='participant_payments' page=payments_table.page.number %}" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" hx-indicator="none" class="overflow-hidden">
+        <c-card id="participant-payments-table" hx-get="{% querystring partial='participant_payments' page=payments_table.page.number %}" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" class="overflow-hidden">
             {% with table_partial="participant_payments" table_htmx_target="#participant-payments-table" table_label="Payment history" %}
                 {% render_table payments_table %}
             {% endwith %}

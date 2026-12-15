@@ -81,10 +81,12 @@ describe("EventMan TypeScript Controllers", () => {
     expect(win.localStorage.getItem("theme")).toBe("light");
   });
 
-  it("SearchShortcutController focuses search input on / outside text fields", () => {
+  it("SearchShortcutController focuses search input on / outside text fields and cancels default", () => {
     new SearchShortcutController(doc).attach();
     const search = doc.getElementById("id_search") as HTMLInputElement;
-    doc.dispatchEvent(new win.KeyboardEvent("keydown", { key: "/" }) as unknown as Event);
+    const ev = new win.KeyboardEvent("keydown", { key: "/", cancelable: true }) as unknown as KeyboardEvent;
+    doc.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
     expect(doc.activeElement).toBe(search);
   });
 
