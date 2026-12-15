@@ -1,3 +1,5 @@
+export type ThemeName = "light" | "dark" | "neon";
+
 interface HtmxDetail {
   xhr?: XMLHttpRequest;
   elt?: HTMLElement;
@@ -13,28 +15,68 @@ interface RsvpSnapshot {
 export class ThemeController {
   constructor(private readonly doc: Document, private readonly storage: Storage | null) {}
 
-  attach(): void {
-    const toggle = this.doc.getElementById("darkModeToggle") as HTMLButtonElement | null;
-    if (!toggle) return;
-    const root = this.doc.documentElement;
-    const sync = (): void => toggle.setAttribute("aria-pressed", String(root.classList.contains("dark")));
-    sync();
+  static isThemeName(value: string | undefined): value is ThemeName {
+    return value === "light" || value === "dark" || value === "neon";
+  }
 
-    toggle.addEventListener("click", () => {
-      root.classList.add("theme-switching");
-      this.doc.defaultView?.getComputedStyle(root).getPropertyValue("color");
-      const dark = root.classList.toggle("dark");
+  currentTheme(): ThemeName {
+    const classes = this.doc.documentElement.classList;
+    if (classes.contains("neon")) return "neon";
+    if (classes.contains("dark")) return "dark";
+    return "light";
+  }
+
+  private syncUi(theme: ThemeName): void {
+    const trigger = this.doc.getElementById("themeMenuTrigger") as HTMLButtonElement | null;
+    if (trigger) {
+      trigger.dataset.activeTheme = theme;
+      trigger.querySelectorAll<HTMLElement>("[data-theme-icon]").forEach((icon) => {
+        icon.classList.toggle("hidden", icon.dataset.themeIcon !== theme);
+      });
+    }
+    this.doc.querySelectorAll<HTMLElement>("[data-theme-choice]").forEach((btn) => {
+      const active = btn.dataset.themeChoice === theme;
+      btn.setAttribute("aria-checked", String(active));
+      const check = btn.querySelector<HTMLElement>("[data-theme-check]");
+      if (check) check.classList.toggle("opacity-0", !active);
+    });
+  }
+
+  applyTheme(theme: ThemeName, persist = true): void {
+    const root = this.doc.documentElement;
+    root.classList.add("theme-switching");
+    this.doc.defaultView?.getComputedStyle(root).getPropertyValue("color");
+    root.classList.toggle("dark", theme === "dark" || theme === "neon");
+    root.classList.toggle("neon", theme === "neon");
+    if (persist) {
       try {
-        this.storage?.setItem("theme", dark ? "dark" : "light");
+        this.storage?.setItem("theme", theme);
       } catch {
         /* restricted storage */
       }
-      sync();
-      const raf = this.doc.defaultView?.requestAnimationFrame;
-      if (typeof raf === "function") {
-        raf(() => root.classList.remove("theme-switching"));
-      } else {
-        root.classList.remove("theme-switching");
+    }
+    this.syncUi(theme);
+    const raf = this.doc.defaultView?.requestAnimationFrame;
+    if (typeof raf === "function") {
+      raf(() => root.classList.remove("theme-switching"));
+    } else {
+      root.classList.remove("theme-switching");
+    }
+  }
+
+  attach(): void {
+    this.syncUi(this.currentTheme());
+    this.doc.body.addEventListener("click", (ev) => {
+      const choice = (ev.target as HTMLElement | null)?.closest<HTMLElement>("[data-theme-choice]");
+      if (!choice) return;
+      const picked = choice.dataset.themeChoice;
+      if (!ThemeController.isThemeName(picked)) return;
+      this.applyTheme(picked, true);
+      const menu = this.doc.getElementById("theme-menu") as (HTMLElement & { hidePopover?: () => void }) | null;
+      try {
+        menu?.hidePopover?.();
+      } catch {
+        /* not open */
       }
     });
   }
@@ -213,6 +255,7 @@ export class LivePollController {
         const dot = el.querySelector("[data-live-poll-dot]");
         if (dot) {
           dot.classList.toggle("bg-success", !this.paused);
+          dot.classList.toggle("live-pulse", !this.paused);
           dot.classList.toggle("bg-muted-foreground", this.paused);
         }
       });
@@ -236,11 +279,17 @@ export class CopyLinkController {
       if (!btn) return;
       const url = btn.dataset.copyUrl || this.doc.location?.href || "";
       const labelEl = btn.querySelector<HTMLElement>("[data-copy-label]");
+      const copyIcon = btn.querySelector<HTMLElement>("[data-copy-icon]");
+      const copiedIcon = btn.querySelector<HTMLElement>("[data-copied-icon]");
       const original = labelEl?.textContent ?? "Copy event link";
       const finish = (): void => {
         if (labelEl) labelEl.textContent = "Link copied";
+        copyIcon?.classList.add("hidden");
+        copiedIcon?.classList.remove("hidden");
         window.setTimeout(() => {
           if (labelEl) labelEl.textContent = original;
+          copyIcon?.classList.remove("hidden");
+          copiedIcon?.classList.add("hidden");
         }, 2000);
       };
       const clipboard = this.doc.defaultView?.navigator?.clipboard;
@@ -253,6 +302,25 @@ export class CopyLinkController {
   }
 }
 
+export class SearchShortcutController {
+  constructor(private readonly doc: Document) {}
+
+  attach(): void {
+    this.doc.addEventListener("keydown", (ev) => {
+      if (ev.key !== "/" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const active = this.doc.activeElement as HTMLElement | null;
+      const tag = active?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active?.isContentEditable) return;
+      const search = (this.doc.getElementById("id_search") ??
+        this.doc.getElementById("home-search")) as HTMLInputElement | null;
+      if (!search) return;
+      ev.preventDefault();
+      search.focus();
+      search.select();
+    });
+  }
+}
+
 export class EventManApp {
   static bootstrap(doc: Document = document, storage: Storage | null = window.localStorage): void {
     new ThemeController(doc, storage).attach();
@@ -261,6 +329,7 @@ export class EventManApp {
     new FormValidationController(doc).attach();
     new LivePollController(doc).attach();
     new CopyLinkController(doc).attach();
+    new SearchShortcutController(doc).attach();
   }
 }
 

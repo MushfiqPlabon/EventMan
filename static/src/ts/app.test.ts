@@ -7,6 +7,7 @@ import {
   FormValidationController,
   LivePollController,
   OptimisticRsvpController,
+  SearchShortcutController,
   ThemeController,
   ToastManager,
 } from "./app";
@@ -17,16 +18,28 @@ function createTestDocument(): { win: Window; doc: Document } {
   doc.body.dataset.toastDuration = "2500";
   doc.body.dataset.maxUploadBytes = "1024";
   doc.body.innerHTML = `
-    <button id="darkModeToggle" type="button" aria-pressed="false"></button>
+    <button id="themeMenuTrigger" type="button" popovertarget="theme-menu" data-active-theme="light">
+      <span data-theme-icon="light"></span>
+      <span data-theme-icon="dark" class="hidden"></span>
+      <span data-theme-icon="neon" class="hidden"></span>
+    </button>
+    <div id="theme-menu" popover="auto" role="menu">
+      <button type="button" role="menuitemradio" data-theme-choice="light" aria-checked="true"><span data-theme-check></span></button>
+      <button type="button" role="menuitemradio" data-theme-choice="dark" aria-checked="false"><span data-theme-check class="opacity-0"></span></button>
+      <button type="button" role="menuitemradio" data-theme-choice="neon" aria-checked="false"><span data-theme-check class="opacity-0"></span></button>
+    </div>
+    <input id="id_search" type="search" value="concert" />
     <div id="toast-container"></div>
     <button id="rsvp-btn" data-rsvp-btn data-attending="false" class="w-full btn-primary">RSVP for free</button>
     <span id="participant-count">4</span>
     <button id="poll-toggle" type="button" data-live-poll-toggle aria-pressed="false">
-      <span data-live-poll-dot class="bg-success"></span>
+      <span data-live-poll-dot class="bg-success live-pulse"></span>
       <span data-live-poll-label>Live updates</span>
     </button>
     <div id="poll-region" hx-trigger="every 30s"></div>
     <button id="copy-btn" type="button" data-copy-link data-copy-url="http://testserver/events/1/">
+      <span data-copy-icon></span>
+      <span data-copied-icon class="hidden"></span>
       <span data-copy-label>Copy event link</span>
     </button>
     <form><input id="file-input" type="file" /></form>
@@ -43,15 +56,36 @@ describe("EventMan TypeScript Controllers", () => {
     ({ win, doc } = createTestDocument());
   });
 
-  it("ThemeController toggles dark class, aria-pressed, and localStorage without smear", () => {
+  it("ThemeController switches between light, dark, and neon cleanly and persists selection", () => {
     new ThemeController(doc, win.localStorage as unknown as Storage).attach();
-    const toggle = doc.getElementById("darkModeToggle") as HTMLButtonElement;
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    const trigger = doc.getElementById("themeMenuTrigger") as HTMLButtonElement;
+    const neonBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='neon']")!;
+    const darkBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='dark']")!;
+    const lightBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='light']")!;
 
-    toggle.dispatchEvent(new win.Event("click") as unknown as Event);
+    neonBtn.dispatchEvent(new win.Event("click", { bubbles: true }) as unknown as Event);
     expect(doc.documentElement.classList.contains("dark")).toBe(true);
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(doc.documentElement.classList.contains("neon")).toBe(true);
+    expect(trigger.dataset.activeTheme).toBe("neon");
+    expect(neonBtn.getAttribute("aria-checked")).toBe("true");
+    expect(win.localStorage.getItem("theme")).toBe("neon");
+
+    darkBtn.dispatchEvent(new win.Event("click", { bubbles: true }) as unknown as Event);
+    expect(doc.documentElement.classList.contains("dark")).toBe(true);
+    expect(doc.documentElement.classList.contains("neon")).toBe(false);
     expect(win.localStorage.getItem("theme")).toBe("dark");
+
+    lightBtn.dispatchEvent(new win.Event("click", { bubbles: true }) as unknown as Event);
+    expect(doc.documentElement.classList.contains("dark")).toBe(false);
+    expect(doc.documentElement.classList.contains("neon")).toBe(false);
+    expect(win.localStorage.getItem("theme")).toBe("light");
+  });
+
+  it("SearchShortcutController focuses search input on / outside text fields", () => {
+    new SearchShortcutController(doc).attach();
+    const search = doc.getElementById("id_search") as HTMLInputElement;
+    doc.dispatchEvent(new win.KeyboardEvent("keydown", { key: "/" }) as unknown as Event);
+    expect(doc.activeElement).toBe(search);
   });
 
   it("ToastManager strips raw HTML errors, renders role=alert persistently, and supports dismissal", () => {
@@ -128,7 +162,7 @@ describe("EventMan TypeScript Controllers", () => {
     expect(manualReq.defaultPrevented).toBe(false);
   });
 
-  it("CopyLinkController copies event URL and updates label", async () => {
+  it("CopyLinkController copies event URL and swaps copy/copied icons", async () => {
     let copied = "";
     Object.defineProperty(win.navigator, "clipboard", {
       value: {
@@ -144,6 +178,8 @@ describe("EventMan TypeScript Controllers", () => {
     await Promise.resolve();
     expect(copied).toBe("http://testserver/events/1/");
     expect(btn.textContent).toContain("Link copied");
+    expect(btn.querySelector("[data-copy-icon]")?.classList.contains("hidden")).toBe(true);
+    expect(btn.querySelector("[data-copied-icon]")?.classList.contains("hidden")).toBe(false);
   });
 
   it("FormValidationController validates uploaded file sizes against dataset limit", () => {
@@ -163,10 +199,10 @@ describe("EventMan TypeScript Controllers", () => {
 
   it("EventManApp.bootstrap initializes all controllers without throwing", () => {
     EventManApp.bootstrap(doc, win.localStorage as unknown as Storage);
-    expect(doc.getElementById("darkModeToggle")?.getAttribute("aria-pressed")).toBe("false");
+    expect(doc.getElementById("themeMenuTrigger")?.dataset.activeTheme).toBe("light");
   });
 
-  it("build:ts emits a classic IIFE script that toggles dark mode without module export errors", async () => {
+  it("build:ts emits a classic IIFE script that activates neon theme without module export errors", async () => {
     const pkg = (await Bun.file("package.json").json()) as { scripts: Record<string, string> };
     expect(pkg.scripts["build:ts"]).toContain("--format iife");
 
@@ -181,10 +217,10 @@ describe("EventMan TypeScript Controllers", () => {
     expect(code).not.toMatch(/\bexport\s*\{/);
 
     new Function("window", "document", code)(win, doc);
-    const toggle = doc.getElementById("darkModeToggle") as HTMLButtonElement;
-    toggle.dispatchEvent(new win.Event("click") as unknown as Event);
+    const neonBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='neon']")!;
+    neonBtn.dispatchEvent(new win.Event("click", { bubbles: true }) as unknown as Event);
     expect(doc.documentElement.classList.contains("dark")).toBe(true);
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
-    expect(win.localStorage.getItem("theme")).toBe("dark");
+    expect(doc.documentElement.classList.contains("neon")).toBe(true);
+    expect(win.localStorage.getItem("theme")).toBe("neon");
   });
 });
