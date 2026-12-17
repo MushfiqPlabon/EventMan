@@ -1,31 +1,35 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load django_tables2 %}
 
-{% block title %}{% trans "Organizer Dashboard" %}{% endblock %}
+{% block title %}Organizer Dashboard - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-12">
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-12">
-        <div>
-            <h1 class="text-4xl font-bold tracking-tighter">Organizer Dashboard</h1>
-            <p class="text-muted-foreground mt-2">Your central hub for managing events and tracking performance.</p>
-        </div>
-        <a href="{% url 'event_create' %}" class="mt-4 sm:mt-0 inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-6 bg-primary text-primary-foreground shadow hover:bg-primary/90 hover:animate-pulse">
-            Create Event
-        </a>
-    </div>
+<div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-10">
+    <c-page-header title="Organizer dashboard" subtitle="Manage published events, categories, and ticket revenue.">
+        <c-live-toggle target="#organizer-live-scope" />
+        <a href="{% url 'categories-create' %}" class="btn-secondary">New category</a>
+        <a href="{% url 'events-create' %}" class="btn-primary">Create event</a>
+    </c-page-header>
 
-    <!-- Stat Cards -->
-    <div hx-get="{% url 'organizer_stats_htmx' %}" hx-trigger="every 10s" hx-swap="outerHTML">
-        {% include 'events/_organizer_stats.html' %}
-    </div>
-
-    <!-- Events Financials Table -->
-    <div>
-        <h2 class="text-2xl font-bold mb-6">Event Performance</h2>
-        <div hx-get="{% url 'organizer_events_htmx' %}" hx-trigger="every 10s" hx-swap="outerHTML">
-            {% include 'events/_organizer_events.html' %}
+    <div id="organizer-live-scope" class="space-y-10">
+        {% partialdef organizer_stats inline %}
+        <div id="organizer-stats-cards" hx-get="{% url 'organizer-dashboard' %}?partial=organizer_stats" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <c-stat-card label="Total revenue" value="{{ CURRENCY_SYMBOL }}{{ stats.total_revenue|floatformat:2 }}" />
+            <c-stat-card label="Tickets sold" :value="stats.total_tickets_sold" />
+            <c-stat-card label="Upcoming published" :value="stats.upcoming_events_count" />
         </div>
+        {% endpartialdef %}
+
+        <section class="space-y-4">
+            <h2 class="font-display text-xl font-semibold tracking-tight text-foreground">Your events</h2>
+            {% partialdef organizer_events inline %}
+            <c-card id="organizer-events-table" hx-get="{% querystring partial='organizer_events' page=events_table.page.number %}" hx-trigger="every {{ HTMX_POLL_INTERVAL_SECONDS }}s" hx-swap="outerHTML" class="overflow-hidden">
+                {% with table_partial="organizer_events" table_htmx_target="#organizer-events-table" table_label="Your events" %}
+                    {% render_table events_table %}
+                {% endwith %}
+            </c-card>
+            {% endpartialdef %}
+        </section>
     </div>
 </div>
 {% endblock %}

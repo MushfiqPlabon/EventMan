@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}About Us - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<c-page title="About {{ SITE_NAME }}" subtitle="Structured digital infrastructure for event administration, attendance verification, and ticket settlement.">
+    <section class="space-y-2">
+        <h2 class="text-lg font-semibold">Operational Mandate</h2>
+        <p>{{ SITE_NAME }} provides organizers, educational institutions, and community hosts with deterministic event publishing workflows, explicit role separation, and verifiable registration records.</p>
+    </section>
+    <section class="space-y-2">
+        <h2 class="text-lg font-semibold">Architectural Principles</h2>
+        <p>The platform separates public discovery, owner-scoped resource governance, and transactional commerce under server-side validation and database-enforced invariants.</p>
+    </section>
+    <div class="pt-2"><a href="{% url 'contact' %}" class="btn-primary">Contact Support</a></div>
+</c-page>
+{% endblock %}

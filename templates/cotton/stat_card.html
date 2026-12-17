@@ -1,0 +1,6 @@
+<c-vars label="" value="" meta="" />
+<c-card class="p-5">
+    <p class="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">{{ label }}</p>
+    <p class="neon-metric mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-foreground">{{ value }}</p>
+    {% if meta %}<p class="mt-1 text-xs text-muted-foreground">{{ meta }}</p>{% endif %}
+</c-card>

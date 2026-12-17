@@ -1,20 +1,91 @@
+"""Shared pytest configuration and typed fixtures for EventMan."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import TYPE_CHECKING, Any
+
 import pytest
-from django.contrib.staticfiles.storage import staticfiles_storage
+from django.core.cache import cache
+from model_bakery import baker
 
-pytest_plugins = ["pytest_mock"]
+if TYPE_CHECKING:
+    from django.contrib.auth.models import User
+
+    from events.permissions import UserRole
 
 
 @pytest.fixture(autouse=True)
-def mock_static_files_globally(mocker):
-    mocker.patch.object(staticfiles_storage, "url", return_value="/mock/static/url.js")
+def _isolated_runtime(settings: Any, tmp_path: Any) -> Iterator[None]:
+    """Isolate storage, cache, tasks, rate limits, and email per test case."""
+    settings.STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+    settings.MEDIA_ROOT = tmp_path / "media"
+    settings.MAILERS = {
+        "default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"},
+    }
+    settings.CACHES = {
+        "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    }
+    settings.TASKS = {
+        "default": {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"},
+    }
+    settings.RATELIMIT_ENABLE = False
+    settings.ACCOUNT_RATE_LIMITS = False
+    settings.SECURE_SSL_REDIRECT = False
+    settings.SITE_BASE_URL = "http://testserver"
+    cache.clear()
+    yield
+    cache.clear()
 
 
-@pytest.fixture(autouse=True)
-def mock_cloudinary_uploader_upload_globally(mocker):
-    mocker.patch(
-        "cloudinary.uploader.upload",
-        return_value={
-            "secure_url": "http://mock.cloudinary.com/image.jpg",
-            "public_id": "mock_public_id",
-        },
+def _make_user(
+    username: str,
+    email: str,
+    *,
+    is_admin: bool = False,
+    role: UserRole | None = None,
+) -> User:
+    from django.contrib.auth import get_user_model
+
+    from events.permissions import RoleService
+
+    user_model = get_user_model()
+    user: User = baker.make(
+        user_model,
+        username=username,
+        email=email,
+        is_staff=is_admin,
+        is_superuser=is_admin,
     )
+    if role is not None:
+        RoleService.assign_role(user, role)
+    return user
+
+
+@pytest.fixture
+def admin_user(db: Any) -> User:
+    return _make_user("admin_test", "admin@test.local", is_admin=True)
+
+
+@pytest.fixture
+def organizer_user(db: Any) -> User:
+    from events.permissions import UserRole
+
+    return _make_user("organizer_test", "organizer@test.local", role=UserRole.ORGANIZER)
+
+
+@pytest.fixture
+def other_organizer_user(db: Any) -> User:
+    from events.permissions import UserRole
+
+    return _make_user("other_organizer_test", "other@test.local", role=UserRole.ORGANIZER)
+
+
+@pytest.fixture
+def participant_user(db: Any) -> User:
+    from events.permissions import UserRole
+
+    return _make_user("participant_test", "participant@test.local", role=UserRole.PARTICIPANT)

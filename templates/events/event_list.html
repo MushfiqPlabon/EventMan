@@ -1,65 +1,111 @@
 {% extends "base.html" %}
-{% load i18n %}
 
-{% block title %}{% trans "Events" %}{% endblock %}
+{% block title %}Events - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-12">
-    <!-- Page Header -->
-    <div class="text-center mb-12 animate-fade-in-down">
-        <h1 class="text-4xl font-bold tracking-tighter sm:text-5xl">All Events</h1>
-        <p class="mt-3 max-w-2xl mx-auto text-muted-foreground md:text-xl">Discover events, workshops, and gatherings for all your interests.</p>
-    </div>
+<div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
+    <c-page-header title="Explore events" subtitle="Search published conferences, workshops, performances, and community meetups.">
+        {% if is_organizer %}<a href="{% url 'events-create' %}" class="btn-primary">Create event</a>{% endif %}
+    </c-page-header>
 
-    <!-- Search & Filter Form -->
-    <div class="mb-10 bg-card/80 backdrop-blur-xl border rounded-lg p-6 shadow-lg animate-fade-in-up animate-delay-200">
-        <form hx-get="{% url 'event_list' %}" 
-              hx-target="#event-results" 
-              hx-trigger="input changed delay:300ms, change"
-              hx-indicator="#search-indicator, #event-results-skeleton"
-              class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-            
-            <div>
-                <label class="text-sm font-medium">Search Events</label>
-                <input type="text" name="search" value="{{ request.GET.search }}" 
-                       placeholder="Search by name or location..." 
-                       class="mt-1 block w-full rounded-md border-input bg-transparent p-3 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus:ring-2 focus:ring-primary/50 focus:ring-offset-2">
+    <div class="card-surface p-4 sm:p-5">
+        <form id="event-filter-form" method="get" action="{% url 'events-list' %}" hx-get="{% url 'events-list' %}" hx-target="#event-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="input changed delay:250ms from:#id_search, submit" hx-indicator="#search-indicator, #event-results" class="space-y-2">
+            <label for="id_search" class="sr-only">Search events by title, venue, or topic</label>
+            <div class="relative">
+                <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+                <input id="id_search" type="search" name="search" value="{{ request.GET.search|default:'' }}" placeholder="Search events…" class="pl-10 sm:pr-10">
+                <kbd class="kbd-hint pointer-events-none hidden sm:inline-flex absolute right-3 top-1/2 -translate-y-1/2" aria-hidden="true">/</kbd>
             </div>
-            
-            <div>
-                <label class="text-sm font-medium">Category</label>
-                <select name="category" class="mt-1 block w-full rounded-md border-input bg-transparent p-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus:ring-2 focus:ring-primary/50 focus:ring-offset-2">
-                    <option value="">All Categories</option>
-                    {% for category in categories %}
-                        <option value="{{ category.id }}" {% if request.GET.category == category.id|stringformat:"s" %}selected{% endif %}>{{ category.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            
-            <div>
-                <label class="text-sm font-medium">Date Range</label>
-                <select name="date_filter" class="mt-1 block w-full rounded-md border-input bg-transparent p-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus:ring-2 focus:ring-primary/50 focus:ring-offset-2">
-                    <option value="">All Dates</option>
-                    <option value="upcoming" {% if request.GET.date_filter == "upcoming" %}selected{% endif %}>Upcoming</option>
-                    <option value="past" {% if request.GET.date_filter == "past" %}selected{% endif %}>Past</option>
-                    <option value="today" {% if request.GET.date_filter == "today" %}selected{% endif %}>Today</option>
-                </select>
-            </div>
+            <input id="active-category-input" type="hidden" name="category" value="{{ request.GET.category|default:'' }}">
+            <input id="active-schedule-input" type="hidden" name="date_filter" value="{{ request.GET.date_filter|default:'' }}">
         </form>
-        <div id="search-indicator" class="htmx-indicator mt-4 text-sm text-primary flex items-center">
-            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2"></div>
-            Searching...
+        <div id="search-indicator" class="htmx-indicator mt-2 text-xs font-medium text-muted-foreground">Updating results…</div>
+    </div>
+
+    {% partialdef event_grid inline %}
+    <div id="event-results" class="htmx-busy-target htmx-reveal space-y-6">
+        {% if request.htmx %}
+            <input id="active-category-input" type="hidden" name="category" value="{{ request.GET.category|default:'' }}" hx-swap-oob="true">
+            <input id="active-schedule-input" type="hidden" name="date_filter" value="{{ request.GET.date_filter|default:'' }}" hx-swap-oob="true">
+        {% endif %}
+
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Schedule filter">
+                {% for code, label in schedule_choices %}
+                    {% with active_date=request.GET.date_filter|default:'' %}
+                    <a href="{% querystring date_filter=code|default:None page=None %}"
+                       hx-get="{% querystring date_filter=code|default:None page=None %}"
+                       hx-target="#event-results"
+                       hx-swap="outerHTML"
+                       hx-push-url="true"
+                       hx-indicator="#global-progress-bar, #event-results"
+                       {% if active_date == code %}aria-current="true"{% endif %}
+                       class="glass-pill">
+                        {{ label }}
+                    </a>
+                    {% endwith %}
+                {% endfor %}
+            </div>
+
+            {% if filter_categories %}
+                <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Category filter">
+                    {% with active_cat=request.GET.category|default:'' %}
+                    <a href="{% querystring category=None page=None %}"
+                       hx-get="{% querystring category=None page=None %}"
+                       hx-target="#event-results"
+                       hx-swap="outerHTML"
+                       hx-push-url="true"
+                       hx-indicator="#global-progress-bar, #event-results"
+                       {% if not active_cat %}aria-current="true"{% endif %}
+                       class="glass-pill">
+                        All categories
+                    </a>
+                    {% for cat in filter_categories %}
+                        {% with cat_str=cat.pk|stringformat:"s" %}
+                        <a href="{% querystring category=cat.pk page=None %}"
+                           hx-get="{% querystring category=cat.pk page=None %}"
+                           hx-target="#event-results"
+                           hx-swap="outerHTML"
+                           hx-push-url="true"
+                           hx-indicator="#global-progress-bar, #event-results"
+                           {% if active_cat == cat_str %}aria-current="true"{% endif %}
+                           class="glass-pill">
+                            <span>{{ cat.name }}</span>
+                            <span class="tabular-nums opacity-75">{{ cat.event_count }}</span>
+                        </a>
+                        {% endwith %}
+                    {% endfor %}
+                    {% endwith %}
+                </div>
+            {% endif %}
         </div>
-    </div>
 
-    <!-- Events Grid -->
-    <div id="event-results" class="animate-fade-in-up animate-delay-300">
-        {% include 'events/_event_grid.html' %}
-    </div>
+        {% if request.GET.search or request.GET.category or request.GET.date_filter %}
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/75 px-4 py-2.5 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-medium text-foreground tabular-nums">{{ page_obj.paginator.count }} result{{ page_obj.paginator.count|pluralize }}</span>
+                    {% if request.GET.search %}
+                        <span class="rounded-full border border-border bg-card px-2.5 py-0.5 text-muted-foreground">Query: <strong class="text-foreground">{{ request.GET.search }}</strong></span>
+                    {% endif %}
+                    {% if request.GET.date_filter %}
+                        <span class="rounded-full border border-border bg-card px-2.5 py-0.5 text-muted-foreground">Window: <strong class="text-foreground capitalize">{{ request.GET.date_filter }}</strong></span>
+                    {% endif %}
+                </div>
+                <a href="{% url 'events-list' %}" class="font-semibold text-primary hover:underline">Clear filters</a>
+            </div>
+        {% endif %}
 
-    <!-- Skeleton Loader for Events Grid -->
-    <div id="event-results-skeleton" class="htmx-indicator">
-        {% include 'events/_skeleton_event_grid.html' %}
+        {% if object_list %}
+            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {% for event in object_list %}{% include "partials/_event_card.html" %}{% endfor %}
+            </div>
+            {% include "partials/_pagination.html" with page_obj=page_obj htmx_target="#event-results" %}
+        {% else %}
+            <c-empty-state title="{% if request.GET.search %}No events match &ldquo;{{ request.GET.search }}&rdquo;{% else %}No matching events found{% endif %}" description="Adjust your search keywords, category selection, or schedule window to see more listings.">
+                <a href="{% url 'events-list' %}" class="btn-primary">Clear filters</a>
+            </c-empty-state>
+        {% endif %}
     </div>
+    {% endpartialdef %}
 </div>
 {% endblock %}

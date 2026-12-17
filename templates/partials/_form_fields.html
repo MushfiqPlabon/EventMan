@@ -1,0 +1,53 @@
+{% if form.non_field_errors %}
+    <div class="rounded-lg border border-destructive/40 bg-danger-soft p-3.5 text-sm font-medium text-danger-soft-foreground" role="alert">
+        {% for error in form.non_field_errors %}
+            <p>{{ error }}</p>
+        {% endfor %}
+    </div>
+{% endif %}
+
+{% for hidden in form.hidden_fields %}
+    {{ hidden }}
+{% endfor %}
+
+{% for field in form.visible_fields %}
+    <div class="space-y-2">
+        {% if field.field.widget.input_type == "radio" %}
+            <fieldset class="space-y-2">
+                <legend class="block text-sm font-medium text-foreground">{{ field.label }}</legend>
+                <div class="space-y-2">
+                    {% for choice in field %}
+                        <label class="flex items-center gap-3 rounded-lg border border-border bg-card p-3.5 text-sm cursor-pointer transition-colors hover:border-primary/50 hover:bg-accent/40 has-[:checked]:border-primary has-[:checked]:bg-accent">
+                            {{ choice.tag }}
+                            <span class="text-foreground">{{ choice.choice_label }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+        {% elif field.field.widget.input_type == "checkbox" %}
+            <label for="{{ field.id_for_label }}" class="inline-flex min-h-10 items-center gap-2.5 text-sm font-medium text-foreground cursor-pointer">
+                {{ field }}
+                <span>{{ field.label }}</span>
+            </label>
+        {% else %}
+            <label for="{{ field.id_for_label }}" class="block text-sm font-medium text-foreground">
+                {{ field.label }}{% if field.field.required %} <span class="text-destructive" aria-hidden="true">*</span>{% endif %}
+            </label>
+            {{ field }}
+        {% endif %}
+
+        {% if field.help_text %}
+            <div id="{{ field.id_for_label }}_helptext" class="text-xs text-muted-foreground [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-0.5">{{ field.help_text|safe }}</div>
+        {% endif %}
+        {% if field.errors %}
+            <div id="{{ field.id_for_label }}_error" class="space-y-1">
+                {% for error in field.errors %}
+                    <p class="flex items-start gap-1.5 text-xs font-medium text-destructive">
+                        <svg class="mt-0.5 h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 8v5m0 3.5h.01"/></svg>
+                        <span>{{ error }}</span>
+                    </p>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+{% endfor %}

@@ -1,39 +1,51 @@
 {% extends "base.html" %}
-{% load static %}
 
-{% block title %}Checkout - {{ event.name }}{% endblock %}
+{% block title %}Checkout: {{ event.name }} - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-8 min-h-screen flex items-center justify-center">
-    <div class="bg-card text-card-foreground rounded-lg shadow-lg p-8 max-w-md w-full animate-fade-in-up">
-        <h1 class="text-3xl font-bold text-center mb-6 text-primary">Confirm Your Purchase</h1>
-
-        <div class="mb-6 border-b border-border pb-4">
-            <h2 class="text-xl font-semibold text-foreground mb-2">{{ event.name }}</h2>
-            <p class="text-muted-foreground mb-1">Date: {{ event.date|date:"F d, Y" }}</p>
-            <p class="text-muted-foreground mb-1">Time: {{ event.time|time:"h:i A" }}</p>
-            <p class="text-muted-foreground mb-1">Location: {{ event.location }}</p>
-            <p class="text-lg font-bold text-primary mt-3">Price: BDT {{ event.ticket_price }}</p>
+<div class="mx-auto max-w-lg px-4 py-12 sm:py-16">
+    <c-card class="overflow-hidden">
+        <div class="bg-primary px-6 py-4 text-primary-foreground flex items-center justify-between gap-4">
+            <div>
+                <h1 class="font-display text-xl font-bold tracking-tight">Admission checkout</h1>
+                <p class="text-xs opacity-90">Verified seat reservation</p>
+            </div>
+            <span class="rounded-full border border-primary-foreground/30 px-2.5 py-0.5 text-xs font-semibold tabular-nums">1 Ticket</span>
         </div>
 
-        <p class="text-center text-muted-foreground mb-6">
-            You are about to purchase a ticket for "{{ event.name }}".
-            Click "Proceed to Payment" to complete your purchase securely via SSLCommerz.
-        </p>
+        <div class="p-6 sm:p-8 space-y-6">
+            <div class="flex items-start justify-between gap-4">
+                <div class="space-y-1.5 min-w-0">
+                    <h2 class="font-display text-lg font-bold text-foreground">{{ event.name }}</h2>
+                    <p class="text-sm text-muted-foreground tabular-nums">
+                        <time datetime="{{ event.date|date:'Y-m-d' }}T{{ event.time|time:'H:i' }}">{{ event.date|date:"l, F d, Y" }} at {{ event.time|time:"g:i A" }}</time>
+                    </p>
+                    <p class="text-sm text-muted-foreground">{{ event.location }}</p>
+                </div>
+                <c-date-stamp :date="event.date" />
+            </div>
 
-        <form action="{% url 'initiate_payment' event.pk %}" method="post" class="text-center">
-            {% csrf_token %}
-            <button type="submit"
-                    class="btn btn-primary w-full py-3 text-lg font-semibold transition-all duration-300 ease-in-out transform hover:-translate-y-1 hover:shadow-xl">
-                Proceed to Payment
-            </button>
-        </form>
+            <div class="ticket-stub space-y-2 text-sm">
+                <div class="flex items-center justify-between text-muted-foreground">
+                    <span>General admission</span>
+                    <span class="tabular-nums">{{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }}</span>
+                </div>
+                <div class="flex items-baseline justify-between pt-2 border-t border-border">
+                    <span class="font-semibold text-foreground">Total due ({{ CURRENCY_CODE }})</span>
+                    <span class="neon-metric font-display text-2xl font-bold tabular-nums text-foreground">{{ CURRENCY_SYMBOL }}{{ event.ticket_price|floatformat:2 }}</span>
+                </div>
+            </div>
 
-        <div class="mt-4 text-center">
-            <a href="{% url 'event_detail' event.pk %}" class="text-sm text-muted-foreground hover:text-primary-foreground transition-colors duration-200">
-                Cancel and go back to event details
-            </a>
+            <p class="rounded-lg border border-border bg-secondary/60 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                You will be redirected to SSLCommerz to complete verified card, mobile banking, or wallet settlement.
+            </p>
+
+            <form action="{% url 'initiate-payment' event.pk %}" method="post" class="flex flex-col gap-3">
+                {% csrf_token %}
+                <button type="submit" class="btn-primary w-full">Proceed to payment</button>
+                <a href="{% url 'events-detail' event.pk %}" class="btn-secondary w-full">Cancel</a>
+            </form>
         </div>
-    </div>
+    </c-card>
 </div>
 {% endblock %}

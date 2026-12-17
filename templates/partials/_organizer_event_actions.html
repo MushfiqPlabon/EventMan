@@ -1,0 +1,5 @@
+<div class="inline-flex justify-end gap-4 whitespace-nowrap text-xs font-semibold">
+    <a href="{% url 'events-detail' record.pk %}" class="text-primary hover:underline">View</a>
+    <a href="{% url 'events-update' record.pk %}" class="text-foreground hover:text-primary hover:underline">Edit</a>
+    <a href="{% url 'events-delete' record.pk %}" class="text-destructive hover:underline">Delete</a>
+</div>

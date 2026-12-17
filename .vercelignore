@@ -1,44 +1,38 @@
-# Vercel ignore file - exclude unnecessary files from deployment
-
-# Development files
+# Local environments and secrets
 .env
-.env.local
-*.backup
+.env.*
+!.env.example
 .venv/
 venv/
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-.Python
+*.py[cod]
 
-# Static files source (will be built)
+# Node / Bun caches (static/src/ is required during build)
 node_modules/
 .npm/
 
-# Development databases
+# Tests, caches, and coverage artifacts
+events/tests/
+conftest.py
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+
+# Local databases, git, Docker, editor, and scratch artifacts
 db.sqlite3
 *.sqlite3
-
-# IDE files
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Git files
 .git/
 .gitignore
-
-# Documentation
-README.md
-VERCEL_DEPLOYMENT.md
-
-# Build artifacts (will be regenerated)
-
-.next/
-dist/
+Dockerfile
+docker-compose.yml
+.dockerignore
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.backup
+cookies.txt
+GEMINI.md
+QWEN.md

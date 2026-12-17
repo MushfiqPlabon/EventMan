@@ -1,25 +1,21 @@
 {% extends "base.html" %}
 
-{% block title %}Payment Failed{% endblock %}
+{% block title %}Payment Not Completed - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-12 min-h-screen flex items-center justify-center">
-    <div class="bg-card/80 backdrop-blur-xl border border-border/20 rounded-lg p-8 shadow-lg max-w-md w-full text-center animate-fade-in-up">
-        <div class="text-red-500 mb-6">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-20 w-20 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+<div class="mx-auto max-w-md px-4 py-16">
+    <c-card class="p-6 sm:p-8 space-y-5 text-center">
+        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-danger-soft text-danger-soft-foreground" aria-hidden="true">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 8v5m0 3.5h.01"/></svg>
         </div>
-        <h1 class="text-3xl font-bold text-destructive mb-4">Payment Failed!</h1>
-        <p class="text-muted-foreground mb-6">
-            Unfortunately, your payment could not be processed. Please try again or contact support if the issue persists.
-        </p>
-        <a href="{% url 'event_list' %}" class="inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-4 py-2 bg-primary text-primary-foreground shadow hover:bg-primary/90 hover:animate-pulse">
-            Browse Events
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 ml-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-            </svg>
-        </a>
-    </div>
+        <div class="space-y-2">
+            <h1 class="font-display text-2xl font-bold tracking-tight text-foreground">Payment not completed</h1>
+            <p class="text-sm leading-relaxed text-muted-foreground">The payment session was cancelled or could not be verified. No ticket was issued and no duplicate charge was recorded.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-3 pt-1">
+            <a href="{% url 'dashboard-redirect' %}" class="btn-secondary flex-1">My dashboard</a>
+            <a href="{% url 'events-list' %}" class="btn-primary flex-1">Browse events</a>
+        </div>
+    </c-card>
 </div>
 {% endblock %}

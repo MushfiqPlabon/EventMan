@@ -1,14 +1,9 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Build script for Render deployment
-echo "Starting Render build process..."
+bun install --frozen-lockfile
+bun run build
 
-# Install Node.js dependencies for Tailwind
-echo "Installing Node.js dependencies..."
-npm install
-
-# Build Tailwind CSS
-echo "Building Tailwind CSS..."
-npm run build
-
-echo "Build process completed successfully!"
+uv sync --frozen --no-dev
+uv run python manage.py collectstatic --noinput
+uv run python manage.py migrate --noinput

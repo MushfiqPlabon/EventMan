@@ -1,42 +1,15 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
+{% load django_tables2 %}
 
-{% block title %}Participant List{% endblock %}
+{% block title %}Participants - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto p-6 bg-card/80 backdrop-blur-xl border border-border/20 rounded-lg shadow-lg">
-    <h1 class="text-3xl font-bold text-primary mb-6">All Participants</h1>
-
-    {% if participants %}
-        <div class="overflow-x-auto">
-            <table class="min-w-full">
-                <thead>
-                    <tr class="bg-muted/50 text-muted-foreground uppercase text-sm leading-normal">
-                        <th class="py-3 px-6 text-left">Username</th>
-                        <th class="py-3 px-6 text-left">Email</th>
-                        <th class="py-3 px-6 text-left">First Name</th>
-                        <th class="py-3 px-6 text-left">Last Name</th>
-                        <th class="py-3 px-6 text-left">Groups</th>
-                    </tr>
-                </thead>
-                <tbody class="text-foreground text-sm font-light">
-                    {% for participant in participants %}
-                    <tr class="border-b border-border/20 hover:bg-muted/50 transition-colors duration-200">
-                        <td class="py-3 px-6 text-left whitespace-nowrap">{{ participant.username }}</td>
-                        <td class="py-3 px-6 text-left">{{ participant.email }}</td>
-                        <td class="py-3 px-6 text-left">{{ participant.first_name }}</td>
-                        <td class="py-3 px-6 text-left">{{ participant.last_name }}</td>
-                        <td class="py-3 px-6 text-left">
-                            {% for group in participant.groups.all %}
-                                <span class="inline-block bg-primary/20 text-primary-foreground text-xs font-semibold mr-1 px-2.5 py-0.5 rounded-full">{{ group.name }}</span>
-                            {% endfor %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% else %}
-        <p class="text-muted-foreground text-center text-lg">😔 No participants found.</p>
-    {% endif %}
+<div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
+    <c-page-header title="Participants" subtitle="Registered attendees across your managed events." />
+    <c-card class="overflow-hidden">
+        {% with table_label="Participants directory" %}
+            {% render_table participants_table %}
+        {% endwith %}
+    </c-card>
 </div>
 {% endblock %}

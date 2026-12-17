@@ -1,29 +1,32 @@
-# .gitignore
 # Python
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
 .Python/
+.venv/
 venv/
-env/
-.idea/ # For PyCharm users
-.vscode/ # For VS Code users
 .env
 
 # Django
 db.sqlite3
-/media
+media/
+staticfiles/
+static/dist/
 
-# Node.js
+# Node / Bun
 node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-store/
 
-# OS generated files
+# Backups, secrets & IDE/tool artifacts
+*.backup
+cookies.txt
+.cph/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
 .DS_Store
 Thumbs.db
+.idea/
+.vscode/
 GEMINI.md
 QWEN.md

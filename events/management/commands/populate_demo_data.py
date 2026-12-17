@@ -1,314 +1,167 @@
-from datetime import timedelta
+"""Hardened management command to populate non-production demo records."""
 
-import requests
+from __future__ import annotations
+
+import uuid
+from datetime import time, timedelta
+from decimal import Decimal
+from http import HTTPStatus
+from typing import TYPE_CHECKING, Any
+from urllib.error import URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.core.files.base import ContentFile
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError, CommandParser
+from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from events.models import Category, Event, Payment
+from events.permissions import RoleService, UserRole
+
+if TYPE_CHECKING:
+    from django.contrib.auth.models import User as AuthUser
 
 User = get_user_model()
+_AVATAR_SIZE = (200, 200)
+_BANNER_SIZE = (600, 400)
 
 
 class Command(BaseCommand):
-    help = "Populates the database with demo data for testing and showcasing."
+    """Populate demo data in non-production environments using env-configured values."""
 
-    def download_image(self, seed, width, height):
-        """Downloads an image from picsum.photos and returns it as a ContentFile."""
-        url = f"https://picsum.photos/seed/{seed}/{width}/{height}"
-        self.stdout.write(f"Fetching image from: {url}")
+    help = "Populate demo data in non-production environments using env-configured values."
+
+    def add_arguments(self, parser: CommandParser) -> None:
+        parser.add_argument("--allow-production", action="store_true")
+        parser.add_argument("--skip-images", action="store_true")
+
+    def _download_image(self, seed: str, size: tuple[int, int]) -> ContentFile[bytes] | None:
+        url = f"{str(settings.DEMO_IMAGE_BASE_URL).rstrip('/')}/{seed}/{size[0]}/{size[1]}"
+        if urlparse(url).scheme != "https":
+            return None
+        max_bytes = int(settings.MAX_REMOTE_DOWNLOAD_BYTES)
+        timeout = int(settings.DEMO_IMAGE_TIMEOUT_SECONDS)
         try:
-            response = requests.get(url, stream=True, timeout=10)
-            self.stdout.write(f"Response status code: {response.status_code}")
-            if response.status_code == 200:
-                return ContentFile(response.content)
-            else:
-                self.stdout.write(
-                    self.style.ERROR(
-                        f"Failed to download image. Status: {response.status_code}"
-                    )
-                )
-                return None
-        except requests.exceptions.RequestException as e:
-            self.stdout.write(self.style.ERROR(f"Error downloading image: {e}"))
+            with urlopen(Request(url, method="GET"), timeout=timeout) as resp:  # noqa: S310
+                if getattr(resp, "status", HTTPStatus.OK) != HTTPStatus.OK:
+                    return None
+                payload = resp.read(max_bytes + 1)
+                return ContentFile(payload) if len(payload) <= max_bytes else None
+        except (OSError, URLError) as exc:
+            self.stderr.write(self.style.WARNING(f"Image fetch skipped ({seed}): {exc}"))
             return None
 
-    def handle(self, *args, **options):
-        self.stdout.write(self.style.SUCCESS("Starting demo data population..."))
+    def _attach_image(
+        self, field_file: Any, seed: str, size: tuple[int, int], *, skip_images: bool
+    ) -> None:
+        if not skip_images and not field_file and (img := self._download_image(seed, size)):
+            field_file.save(f"{seed.lower()}.jpg", img, save=True)
 
-        # --- Create Groups ---
-        organizer_group, _ = Group.objects.get_or_create(name="Organizer")
-        participant_group, _ = Group.objects.get_or_create(name="Participant")
-
-        # --- Create Users ---
-        self.stdout.write("Creating demo users...")
-
-        users_to_create = [
-            {
-                "username": "admin",
-                "password": "admin123",
-                "first_name": "Admin",
-                "last_name": "User",
-                "email": "admin@example.com",
-                "is_staff": True,
-                "is_superuser": True,
-                "group": None,
-            },
-            {
-                "username": "organizer",
-                "password": "organizer123",
-                "first_name": "Alice",
-                "last_name": "Organizer",
-                "email": "alice@example.com",
-                "group": organizer_group,
-            },
-            {
-                "username": "organizer2",
-                "password": "organizer123",
-                "first_name": "Bob",
-                "last_name": "Planner",
-                "email": "bob@example.com",
-                "group": organizer_group,
-            },
-            {
-                "username": "participant",
-                "password": "participant123",
-                "first_name": "Charlie",
-                "last_name": "Attendee",
-                "email": "charlie@example.com",
-                "group": participant_group,
-            },
-            {
-                "username": "participant2",
-                "password": "participant123",
-                "first_name": "Diana",
-                "last_name": "Guest",
-                "email": "diana@example.com",
-                "group": participant_group,
-            },
-            {
-                "username": "participant3",
-                "password": "participant123",
-                "first_name": "Eve",
-                "last_name": "Visitor",
-                "email": "eve@example.com",
-                "group": participant_group,
-            },
-        ]
-
-        users = {}
-        for user_data in users_to_create:
+    def _seed_users(self, passwords: dict[str, str], *, skip_images: bool) -> dict[str, AuthUser]:
+        domain = str(settings.DEMO_EMAIL_DOMAIN)
+        specs: tuple[tuple[str, str, str, str, bool, UserRole | None], ...] = (
+            ("admin", "Admin", "User", f"admin@{domain}", True, None),
+            ("organizer", "Alice", "Organizer", f"alice@{domain}", False, UserRole.ORGANIZER),
+            (
+                "participant",
+                "Charlie",
+                "Attendee",
+                f"charlie@{domain}",
+                False,
+                UserRole.PARTICIPANT,
+            ),
+        )
+        users: dict[str, AuthUser] = {}
+        for uname, fname, lname, email, is_admin, role in specs:
             user, created = User.objects.get_or_create(
-                username=user_data["username"],
+                username=uname,
                 defaults={
-                    "email": user_data["email"],
-                    "first_name": user_data["first_name"],
-                    "last_name": user_data["last_name"],
-                    "is_staff": user_data.get("is_staff", False),
-                    "is_superuser": user_data.get("is_superuser", False),
+                    "email": email,
+                    "first_name": fname,
+                    "last_name": lname,
+                    "is_staff": is_admin,
+                    "is_superuser": is_admin,
                 },
             )
             if created:
-                user.set_password(user_data["password"])
+                user.set_password(passwords[uname])
                 user.save()
-                if user_data["group"]:
-                    user.groups.add(user_data["group"])
-                self.stdout.write(
-                    self.style.SUCCESS(
-                        f"Created User: {user_data['username']}/{user_data['password']}"
-                    )
-                )
-
-            # Ensure profile picture exists
-            if (
-                not user.profile.profile_picture.name
-                or "default_profile.webp" in user.profile.profile_picture.name
-            ):
-                image_content = self.download_image(user.username, 200, 200)
-                if image_content:
-                    self.stdout.write(f"Downloading image for {user.username}...")
-                    try:
-                        user.profile.profile_picture.save(
-                            f"{user.username}.jpg", image_content, save=True
-                        )
-                        self.stdout.write(
-                            self.style.SUCCESS(
-                                f"Successfully saved profile picture for {user.username}."
-                            )
-                        )
-                    except Exception as e:
-                        self.stdout.write(
-                            self.style.ERROR(
-                                f"Error saving profile picture for {user.username}: {e}"
-                            )
-                        )
-                    self.stdout.write(
-                        self.style.SUCCESS(f"Saved image for {user.username}.")
-                    )
-                else:
-                    self.stdout.write(
-                        self.style.WARNING(
-                            f"Could not download image for {user.username}."
-                        )
-                    )
-
-            users[user_data["username"]] = user
-            self.stdout.write(
-                f"User {user.username} picture name: '{user.profile.profile_picture.name}'"
+                if role is not None:
+                    RoleService.assign_role(user, role)
+            self._attach_image(
+                user.profile.profile_picture, uname, _AVATAR_SIZE, skip_images=skip_images
             )
+            users[uname] = user
+        return users
 
-        # --- Create Categories ---
-        self.stdout.write("Creating demo categories...")
-        categories = {
-            cat: Category.objects.get_or_create(name=cat)[0]
-            for cat in ["Conference", "Workshop", "Concert", "Meetup", "Webinar"]
-        }
-        self.stdout.write(self.style.SUCCESS("Demo categories created."))
-
-        # --- Create Events ---
-        self.stdout.write("Creating demo events...")
+    def _seed_events(
+        self, users: dict[str, AuthUser], cats: dict[str, Category], *, skip_images: bool
+    ) -> dict[str, Event]:
         today = timezone.localdate()
-
-        events_to_create = [
-            {
-                "name": "Future Tech Summit",
-                "organizer": users["organizer"],
-                "category": categories["Conference"],
-                "date": today + timedelta(days=30),
-                "ticket_price": 99.99,
-                "participants": [users["participant"], users["participant2"]],
-            },
-            {
-                "name": "DjangoCon 2024",
-                "organizer": users["organizer"],
-                "category": categories["Conference"],
-                "date": today - timedelta(days=60),
-                "ticket_price": 149.00,
-                "participants": [
-                    users["admin"],
-                    users["participant"],
-                    users["participant3"],
-                ],
-            },
-            {
-                "name": "Live Jazz Night",
-                "organizer": users["organizer2"],
-                "category": categories["Concert"],
-                "date": today + timedelta(days=10),
-                "ticket_price": 45.00,
-                "participants": [users["participant"], users["participant2"]],
-            },
-            {
-                "name": "Data Science Workshop",
-                "organizer": users["organizer2"],
-                "category": categories["Workshop"],
-                "date": today + timedelta(days=5),
-                "ticket_price": 75.50,
-                "participants": [],
-            },
-            {
-                "name": "Free Community Meetup",
-                "organizer": users["organizer"],
-                "category": categories["Meetup"],
-                "date": today + timedelta(days=3),
-                "ticket_price": 0.00,
-                "participants": [
-                    users["participant"],
-                    users["participant2"],
-                    users["participant3"],
-                ],
-            },
-        ]
-
-        events = {}
-        for event_data in events_to_create:
-            event, created = Event.objects.get_or_create(
-                name=event_data["name"],
+        paid_price = Decimal(settings.DEMO_PAID_EVENT_PRICE)
+        events: dict[str, Event] = {}
+        for name, cat, delta, price in (
+            ("Future Tech Summit", cats["Conference"], 30, paid_price),
+            ("Free Community Meetup", cats["Meetup"], 5, Decimal("0.00")),
+        ):
+            ev, created = Event.objects.get_or_create(
+                name=name,
                 defaults={
-                    "description": f"A great event: {event_data['name']}.",
-                    "date": event_data["date"],
-                    "time": "10:00:00",
-                    "location": "Virtual Event",
-                    "category": event_data["category"],
-                    "organizer": event_data["organizer"],
-                    "status": Event.STATUS.published,
-                    "ticket_price": event_data["ticket_price"],
+                    "description": f"Curated demo event: {name}.",
+                    "date": today + timedelta(days=delta),
+                    "time": time(10, 0),
+                    "location": str(settings.DEMO_EVENT_LOCATION),
+                    "category": cat,
+                    "organizer": users["organizer"],
+                    "status": Event.Status.PUBLISHED,
+                    "ticket_price": price,
+                },
+            )
+            if created and ev.is_free:
+                ev.participants.add(users["participant"])
+            self._attach_image(
+                ev.image, name.replace(" ", "_"), _BANNER_SIZE, skip_images=skip_images
+            )
+            events[name] = ev
+        return events
+
+    def handle(self, *args: Any, **options: Any) -> None:  # noqa: ARG002
+        if not settings.DEBUG and not options["allow_production"]:
+            raise CommandError(
+                "Refusing populate_demo_data when DEBUG=False without --allow-production."
+            )
+        passwords = {
+            k: getattr(settings, f"DEMO_{k.upper()}_PASSWORD")
+            for k in ("admin", "organizer", "participant")
+        }
+        if missing := [k for k, v in passwords.items() if not v]:
+            raise CommandError(
+                "Missing required demo password environment variables: "
+                + ", ".join(f"DEMO_{m.upper()}_PASSWORD" for m in missing)
+            )
+        skip_images = bool(options["skip_images"])
+        users = self._seed_users(passwords, skip_images=skip_images)
+        cats = {
+            n: Category.objects.get_or_create(name=n, defaults={"owner": users["organizer"]})[0]
+            for n in ("Conference", "Workshop", "Concert", "Meetup")
+        }
+        summit = self._seed_events(users, cats, skip_images=skip_images)["Future Tech Summit"]
+        with transaction.atomic():
+            _, created = Payment.objects.get_or_create(
+                user=users["participant"],
+                event=summit,
+                status=Payment.Status.VALID,
+                defaults={
+                    "amount": summit.ticket_price,
+                    "currency": settings.CURRENCY_CODE,
+                    "transaction_id": f"demo_{uuid.uuid4().hex[:16]}",
                 },
             )
             if created:
-                event.participants.add(*event_data["participants"])
-
-            # Ensure event image exists
-            if not event.image.name or "default_event.webp" in event.image.name:
-                image_content = self.download_image(event.name, 600, 400)
-                if image_content:
-                    self.stdout.write(f"Downloading image for {event.name}...")
-                    try:
-                        event.image.save(
-                            f"{event.name.lower().replace(' ', '_')}.jpg",
-                            image_content,
-                            save=True,
-                        )
-                        self.stdout.write(
-                            self.style.SUCCESS(
-                                f"Successfully saved image for {event.name}."
-                            )
-                        )
-                    except Exception as e:
-                        self.stdout.write(
-                            self.style.ERROR(
-                                f"Error saving image for {event.name}: {e}"
-                            )
-                        )
-                    self.stdout.write(
-                        self.style.SUCCESS(f"Saved image for {event.name}.")
-                    )
-                else:
-                    self.stdout.write(
-                        self.style.WARNING(
-                            f"Could not download image for {event.name}."
-                        )
-                    )
-
-            events[event_data["name"]] = event
-            self.stdout.write(f"Event {event.name} image name: '{event.image.name}'")
-        self.stdout.write(self.style.SUCCESS("Demo events created."))
-
-        # --- Create Payments ---
-        self.stdout.write("Creating demo payments...")
-        payments_to_create = [
-            {"user": users["participant"], "event": events["Future Tech Summit"]},
-            {"user": users["participant2"], "event": events["Future Tech Summit"]},
-            {"user": users["admin"], "event": events["DjangoCon 2024"]},
-            {"user": users["participant"], "event": events["DjangoCon 2024"]},
-            {"user": users["participant3"], "event": events["DjangoCon 2024"]},
-            {"user": users["participant"], "event": events["Live Jazz Night"]},
-            {"user": users["participant2"], "event": events["Live Jazz Night"]},
-        ]
-
-        for i, payment_data in enumerate(payments_to_create):
-            event = payment_data["event"]
-            if event.ticket_price > 0:
-                payment, created = Payment.objects.get_or_create(
-                    transaction_id=f"demotxn_{i+1:03d}",
-                    defaults={
-                        "user": payment_data["user"],
-                        "event": event,
-                        "amount": event.ticket_price,
-                        "status": "Valid",
-                    },
-                )
-                if created:
-                    event.tickets_sold += 1
-                    event.save()
-        self.stdout.write(self.style.SUCCESS("Demo payments created."))
-
-        self.stdout.write(self.style.SUCCESS("\nDemo data population complete!"))
-        self.stdout.write("--- Demo Credentials ---")
-        for user_data in users_to_create:
-            self.stdout.write(
-                f"{user_data['username']}: password={user_data['password']}"
-            )
-        self.stdout.write("------------------------")
+                Event.objects.filter(pk=summit.pk).update(tickets_sold=F("tickets_sold") + 1)
+                summit.participants.add(users["participant"])
+        self.stdout.write(self.style.SUCCESS("Demo data populated successfully."))
