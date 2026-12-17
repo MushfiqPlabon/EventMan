@@ -39,9 +39,10 @@ class CheckoutView(LoginRequiredMixin, DetailView[Event]):
         **kwargs: Any,  # noqa: ARG002
     ) -> HttpResponse:
         self.object = self.get_object()
-        if request.user.pk is not None and self.object.participants.filter(
-            pk=request.user.pk
-        ).exists():
+        if (
+            request.user.pk is not None
+            and self.object.participants.filter(pk=request.user.pk).exists()
+        ):
             messages.info(request, "You already own a ticket for this event.")
             return redirect("events-detail", pk=self.object.pk)
         return self.render_to_response(self.get_context_data(object=self.object))
@@ -172,6 +173,8 @@ class PaymentIPNView(View):
 
     def post(self, request: HttpRequest) -> HttpResponse:
         result = PaymentService().validate_callback(request.POST, require_ipn_signature=True)
-        return HttpResponse("IPN Processed", status=200) if result.success else HttpResponse(
-            "IPN Invalid", status=400
+        return (
+            HttpResponse("IPN Processed", status=200)
+            if result.success
+            else HttpResponse("IPN Invalid", status=400)
         )

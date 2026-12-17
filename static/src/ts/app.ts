@@ -13,7 +13,10 @@ interface RsvpSnapshot {
 }
 
 export class ThemeController {
-  constructor(private readonly doc: Document, private readonly storage: Storage | null) {}
+  constructor(
+    private readonly doc: Document,
+    private readonly storage: Storage | null,
+  ) {}
 
   static isThemeName(value: string | undefined): value is ThemeName {
     return value === "light" || value === "dark" || value === "neon";
@@ -72,7 +75,9 @@ export class ThemeController {
       const picked = choice.dataset.themeChoice;
       if (!ThemeController.isThemeName(picked)) return;
       this.applyTheme(picked, true);
-      const menu = this.doc.getElementById("theme-menu") as (HTMLElement & { hidePopover?: () => void }) | null;
+      const menu = this.doc.getElementById("theme-menu") as
+        | (HTMLElement & { hidePopover?: () => void })
+        | null;
       try {
         menu?.hidePopover?.();
       } catch {
@@ -156,7 +161,8 @@ export class ToastManager {
     btn.type = "button";
     btn.setAttribute("data-dismiss-toast", "");
     btn.setAttribute("aria-label", "Dismiss notification");
-    btn.className = "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md opacity-80 hover:opacity-100";
+    btn.className =
+      "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md opacity-80 hover:opacity-100";
     btn.appendChild(this.createCloseIcon());
 
     toast.append(span, btn);
@@ -224,11 +230,11 @@ export class FormValidationController {
   attach(): void {
     this.doc.addEventListener("change", (ev) => {
       const input = ev.target as HTMLInputElement | null;
-      if (!input || input.type !== "file") return;
+      if (input?.type !== "file") return;
       const file = input.files?.[0];
       if (this.maxUploadBytes > 0 && file && file.size > this.maxUploadBytes) {
         input.setCustomValidity(
-          `Selected file exceeds the maximum limit of ${(this.maxUploadBytes / FormValidationController.BYTES_PER_MIB).toFixed(1)} MiB.`
+          `Selected file exceeds the maximum limit of ${(this.maxUploadBytes / FormValidationController.BYTES_PER_MIB).toFixed(1)} MiB.`,
         );
         input.reportValidity();
       } else {
@@ -245,7 +251,9 @@ export class LivePollController {
 
   attach(): void {
     this.doc.body.addEventListener("click", (ev) => {
-      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>("[data-live-poll-toggle]");
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>(
+        "[data-live-poll-toggle]",
+      );
       if (!btn) return;
       this.paused = !this.paused;
       this.doc.querySelectorAll<HTMLButtonElement>("[data-live-poll-toggle]").forEach((el) => {
@@ -309,7 +317,8 @@ export class SearchShortcutController {
     if (ev.key !== "/" || ev.metaKey || ev.ctrlKey || ev.altKey) return null;
     const active = this.doc.activeElement as HTMLElement | null;
     const tag = active?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active?.isContentEditable) return null;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active?.isContentEditable)
+      return null;
     return (this.doc.getElementById("id_search") ??
       this.doc.getElementById("home-search")) as HTMLInputElement | null;
   }
@@ -322,7 +331,7 @@ export class SearchShortcutController {
         ev.preventDefault();
         ev.stopPropagation();
       },
-      true
+      true,
     );
     this.doc.addEventListener(
       "keyup",
@@ -332,20 +341,29 @@ export class SearchShortcutController {
         search.focus();
         search.select();
       },
-      true
+      true,
     );
   }
 }
 
 export class EventManApp {
+  constructor(
+    private readonly doc: Document = document,
+    private readonly storage: Storage | null = window.localStorage,
+  ) {}
+
+  bootstrap(): void {
+    new ThemeController(this.doc, this.storage).attach();
+    new ToastManager(this.doc).attach();
+    new OptimisticRsvpController(this.doc).attach();
+    new FormValidationController(this.doc).attach();
+    new LivePollController(this.doc).attach();
+    new CopyLinkController(this.doc).attach();
+    new SearchShortcutController(this.doc).attach();
+  }
+
   static bootstrap(doc: Document = document, storage: Storage | null = window.localStorage): void {
-    new ThemeController(doc, storage).attach();
-    new ToastManager(doc).attach();
-    new OptimisticRsvpController(doc).attach();
-    new FormValidationController(doc).attach();
-    new LivePollController(doc).attach();
-    new CopyLinkController(doc).attach();
-    new SearchShortcutController(doc).attach();
+    new EventManApp(doc, storage).bootstrap();
   }
 }
 

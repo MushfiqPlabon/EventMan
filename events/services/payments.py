@@ -96,9 +96,9 @@ class PaymentService:
             )
             if has_ticket:
                 return "You already own a ticket for this event."
-            Payment.objects.filter(
-                user=user, event=locked, status=Payment.Status.PENDING
-            ).update(status=Payment.Status.FAILED, modified=timezone.now())
+            Payment.objects.filter(user=user, event=locked, status=Payment.Status.PENDING).update(
+                status=Payment.Status.FAILED, modified=timezone.now()
+            )
             return Payment.objects.create(
                 user=user,
                 event=locked,
@@ -143,7 +143,7 @@ class PaymentService:
             resp = gateway.initiate_payment(
                 self._build_payment_request(request, user, event, prepared.transaction_id)
             )
-        except (SSLCommerzError, ValueError, OSError):
+        except SSLCommerzError, ValueError, OSError:
             logger.exception("Payment session failed for %s", prepared.transaction_id)
             self._mark_payment_failed(prepared.pk)
             return CheckoutSessionResult(
@@ -210,8 +210,10 @@ class PaymentService:
             if payment.status == Payment.Status.VALID:
                 return PaymentValidationResult(True, payment=payment, event=payment.event)
 
-            event = Event.objects.select_for_update().select_related("organizer").get(
-                pk=payment.event_id
+            event = (
+                Event.objects.select_for_update()
+                .select_related("organizer")
+                .get(pk=payment.event_id)
             )
             if not event.participants.filter(pk=payment.user_id).exists():
                 Event.objects.filter(pk=event.pk).update(tickets_sold=F("tickets_sold") + 1)
@@ -241,9 +243,9 @@ class PaymentService:
         if not tran_id or not val_id:
             return PaymentValidationResult(False, error="Missing transaction details.")
 
-        payment = Payment.objects.select_related("event", "user").filter(
-            transaction_id=tran_id
-        ).first()
+        payment = (
+            Payment.objects.select_related("event", "user").filter(transaction_id=tran_id).first()
+        )
         if payment is None:
             return PaymentValidationResult(False, error="Payment record not found.")
         if payment.status == Payment.Status.VALID:
@@ -268,12 +270,10 @@ class PaymentService:
             return False
         try:
             return bool(self._get_gateway().verify_ipn(dict(payload)))
-        except (SSLCommerzError, ValueError):
+        except SSLCommerzError, ValueError:
             return False
 
-    def mark_failed(
-        self, payload: Mapping[str, str], *, actor: User | None = None
-    ) -> bool:
+    def mark_failed(self, payload: Mapping[str, str], *, actor: User | None = None) -> bool:
         tran_id = str(payload.get("tran_id", "")).strip()
         if not tran_id:
             return False

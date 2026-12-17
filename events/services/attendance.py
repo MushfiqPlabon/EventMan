@@ -54,8 +54,6 @@ class AttendanceService:
             locked.participants.add(user)
             count = locked.participants.count()
             transaction.on_commit(
-                lambda: self._notifier.enqueue_attendance_confirmation(
-                    user, locked, is_paid=False
-                )
+                lambda: self._notifier.enqueue_attendance_confirmation(user, locked, is_paid=False)
             )
             return RSVPResult(True, count, "Attendance registration confirmed.")
