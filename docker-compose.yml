@@ -8,11 +8,11 @@ x-django-app: &django-app
   environment:
     SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
     DEBUG: ${DEBUG:-False}
-    ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
-    CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
-    SITE_BASE_URL: ${SITE_BASE_URL:-http://localhost:8000}
-    DATABASE_URL: postgresql://${POSTGRES_USER:-eventman}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-eventman}
-    CACHE_URL: redis://redis:6379/1
+    ALLOWED_HOSTS: ${ALLOWED_HOSTS:+${ALLOWED_HOSTS},}localhost,127.0.0.1
+    CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:+${CSRF_TRUSTED_ORIGINS},}http://localhost:${WEB_PORT:-8000},http://127.0.0.1:${WEB_PORT:-8000}
+    SITE_BASE_URL: ${SITE_BASE_URL:-http://localhost:${WEB_PORT:-8000}}
+    DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-eventman}:${POSTGRES_PASSWORD:-}@db:5432/${POSTGRES_DB:-eventman}}
+    CACHE_URL: ${CACHE_URL:-redis://redis:6379/1}
     SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-False}
     USE_PROXY_SSL_HEADER: ${USE_PROXY_SSL_HEADER:-True}
     GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
@@ -26,10 +26,12 @@ x-django-app: &django-app
 services:
   db:
     image: postgres:18-alpine
+    profiles:
+      - local
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-eventman}
       POSTGRES_USER: ${POSTGRES_USER:-eventman}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
@@ -42,6 +44,8 @@ services:
 
   redis:
     image: redis:8-alpine
+    profiles:
+      - local
     command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
     volumes:
       - redis_data:/data
@@ -58,6 +62,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+        required: false
     restart: "no"
 
   web:
@@ -70,8 +75,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+        required: false
       redis:
         condition: service_healthy
+        required: false
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped

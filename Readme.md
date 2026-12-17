@@ -71,15 +71,24 @@ EventMan uses Vercel's native Django WSGI integration without deprecated `builds
 
 ## Docker Deployment
 
-The repository provides a multi-stage, non-root `Dockerfile`, `.dockerignore`, and `docker-compose.yml` running `db` (`postgres:18-alpine`), `redis` (`redis:8-alpine`), one-shot `migrate`, and `web` (`gunicorn` on port `8000`).
+The repository provides a multi-stage, non-root `Dockerfile`, `.dockerignore`, and `docker-compose.yml` with two deployment modes:
 
-```bash
-cp .env.example .env
-# Set strong unique values for SECRET_KEY and POSTGRES_PASSWORD in .env
+- **Default (External `DATABASE_URL` & `CACHE_URL`):** Runs one-shot `migrate` and `web` (`gunicorn` on port `8000`) against the database and cache configured in `.env`, automatically appending `localhost` and `127.0.0.1` to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` for local access at `http://localhost:8000`:
 
-docker compose up --build -d
-docker compose ps
-```
+  ```bash
+  docker compose up --build -d
+  docker compose ps
+  ```
+
+- **Local Bundled Services (`local` profile):** Also starts `db` (`postgres:18-alpine`) and `redis` (`redis:8-alpine`). Requires `POSTGRES_PASSWORD` in `.env`, with `DATABASE_URL` and `CACHE_URL` left blank and `DB_SSL_REQUIRE=False`:
+
+  ```bash
+  cp .env.example .env
+  # Set strong unique values for SECRET_KEY and POSTGRES_PASSWORD in .env
+
+  docker compose --profile local up --build -d
+  docker compose ps
+  ```
 
 Run administrative or demo management commands inside the running `web` container:
 
