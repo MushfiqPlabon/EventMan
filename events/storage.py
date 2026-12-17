@@ -38,9 +38,7 @@ class CloudinaryMediaStorage(Storage):
     ) -> None:
         cloudinary.config(secure=True)
         self._timeout_seconds = (
-            int(settings.CLOUDINARY_TIMEOUT_SECONDS)
-            if timeout_seconds is None
-            else timeout_seconds
+            int(settings.CLOUDINARY_TIMEOUT_SECONDS) if timeout_seconds is None else timeout_seconds
         )
         self._max_download_bytes = (
             int(settings.MAX_REMOTE_DOWNLOAD_BYTES)

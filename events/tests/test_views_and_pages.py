@@ -373,10 +373,7 @@ def test_ui_accessibility_csp_and_built_font_assets(
     assert "data-live-poll-toggle" in client.get(reverse("organizer-dashboard")).content.decode()
 
     client.force_login(participant_user)
-    assert (
-        "data-live-poll-toggle"
-        in client.get(reverse("participant-dashboard")).content.decode()
-    )
+    assert "data-live-poll-toggle" in client.get(reverse("participant-dashboard")).content.decode()
 
     client.logout()
     for url_name in (

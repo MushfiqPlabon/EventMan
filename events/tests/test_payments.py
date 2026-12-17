@@ -246,9 +246,12 @@ def test_payment_fail_requires_owner_or_signature_and_never_overwrites_valid(
     )
 
     # Unauthenticated anonymous request cannot fail another user's pending payment.
-    assert client.get(
-        f"{reverse('payment-fail')}?tran_id={pending_payment.transaction_id}"
-    ).status_code == 200
+    assert (
+        client.get(
+            f"{reverse('payment-fail')}?tran_id={pending_payment.transaction_id}"
+        ).status_code
+        == 200
+    )
     pending_payment.refresh_from_db()
     assert pending_payment.status == Payment.Status.PENDING
 

@@ -87,7 +87,7 @@ class NotificationService:
                 html_message=render_to_string("emails/attendance_confirmation.html", context),
                 fail_silently=False,
             )
-        except (OSError, SMTPException, ValueError, NotificationDeliveryError):
+        except OSError, SMTPException, ValueError, NotificationDeliveryError:
             logger.exception("Failed sending confirmation email to %s", recipient)
             return False
         return True
@@ -111,9 +111,7 @@ class NotificationService:
             transaction_id=transaction_id,
         )
 
-    def send_contact_inquiry(
-        self, *, name: str, email: str, subject: str, message: str
-    ) -> bool:
+    def send_contact_inquiry(self, *, name: str, email: str, subject: str, message: str) -> bool:
         clean_name = self.sanitize_header(name)
         clean_email = self.sanitize_header(email)
         clean_subject = self.sanitize_header(subject)
@@ -131,9 +129,7 @@ class NotificationService:
             raise NotificationDeliveryError("Unable to deliver message at this time.") from exc
         return True
 
-    def enqueue_contact_inquiry(
-        self, *, name: str, email: str, subject: str, message: str
-    ) -> Any:
+    def enqueue_contact_inquiry(self, *, name: str, email: str, subject: str, message: str) -> Any:
         from events.tasks import send_contact_inquiry_task
 
         clean_name = self.sanitize_header(name)

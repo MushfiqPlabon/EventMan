@@ -59,9 +59,10 @@ describe("EventMan TypeScript Controllers", () => {
   it("ThemeController switches between light, dark, and neon cleanly and persists selection", () => {
     new ThemeController(doc, win.localStorage as unknown as Storage).attach();
     const trigger = doc.getElementById("themeMenuTrigger") as HTMLButtonElement;
-    const neonBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='neon']")!;
-    const darkBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='dark']")!;
-    const lightBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='light']")!;
+    const neonBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='neon']");
+    const darkBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='dark']");
+    const lightBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='light']");
+    if (!neonBtn || !darkBtn || !lightBtn) throw new Error("Missing theme buttons");
 
     neonBtn.dispatchEvent(new win.Event("click", { bubbles: true }) as unknown as Event);
     expect(doc.documentElement.classList.contains("dark")).toBe(true);
@@ -84,7 +85,10 @@ describe("EventMan TypeScript Controllers", () => {
   it("SearchShortcutController focuses search input on / outside text fields and cancels default", () => {
     new SearchShortcutController(doc).attach();
     const search = doc.getElementById("id_search") as HTMLInputElement;
-    const down = new win.KeyboardEvent("keydown", { key: "/", cancelable: true }) as unknown as KeyboardEvent;
+    const down = new win.KeyboardEvent("keydown", {
+      key: "/",
+      cancelable: true,
+    }) as unknown as KeyboardEvent;
     doc.dispatchEvent(down);
     expect(down.defaultPrevented).toBe(true);
     doc.dispatchEvent(new win.KeyboardEvent("keyup", { key: "/" }) as unknown as KeyboardEvent);
@@ -93,10 +97,10 @@ describe("EventMan TypeScript Controllers", () => {
 
   it("ToastManager strips raw HTML errors, renders role=alert persistently, and supports dismissal", () => {
     expect(ToastManager.extractErrorMessage("<h1>403 Forbidden</h1>")).toBe(
-      "Request failed. Verify your input and try again."
+      "Request failed. Verify your input and try again.",
     );
     expect(ToastManager.extractErrorMessage("  Paid events require checkout.  ")).toBe(
-      "Paid events require checkout."
+      "Paid events require checkout.",
     );
 
     const manager = new ToastManager(doc);
@@ -106,7 +110,7 @@ describe("EventMan TypeScript Controllers", () => {
     doc.body.dispatchEvent(
       new win.CustomEvent("htmx:responseError", {
         detail: { xhr: { responseText: "<html><body>Server Error</body></html>" } },
-      }) as unknown as Event
+      }) as unknown as Event,
     );
 
     const container = doc.getElementById("toast-container") as HTMLElement;
@@ -125,7 +129,7 @@ describe("EventMan TypeScript Controllers", () => {
     const count = doc.getElementById("participant-count") as HTMLElement;
 
     doc.body.dispatchEvent(
-      new win.CustomEvent("htmx:beforeRequest", { detail: { elt: btn } }) as unknown as Event
+      new win.CustomEvent("htmx:beforeRequest", { detail: { elt: btn } }) as unknown as Event,
     );
     expect(btn.dataset.attending).toBe("true");
     expect(btn.textContent).toBe("Attending — Cancel RSVP");
@@ -133,7 +137,7 @@ describe("EventMan TypeScript Controllers", () => {
     expect(count.textContent).toBe("5");
 
     doc.body.dispatchEvent(
-      new win.CustomEvent("htmx:responseError", { detail: { elt: btn } }) as unknown as Event
+      new win.CustomEvent("htmx:responseError", { detail: { elt: btn } }) as unknown as Event,
     );
     expect(btn.dataset.attending).toBe("false");
     expect(btn.textContent).toBe("RSVP for free");
@@ -216,11 +220,14 @@ describe("EventMan TypeScript Controllers", () => {
       minify: true,
     });
     expect(built.success).toBe(true);
-    const code = await built.outputs[0]!.text();
+    const output = built.outputs[0];
+    expect(output).toBeDefined();
+    const code = (await output?.text()) ?? "";
     expect(code).not.toMatch(/\bexport\s*\{/);
 
     new Function("window", "document", code)(win, doc);
-    const neonBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='neon']")!;
+    const neonBtn = doc.querySelector<HTMLButtonElement>("[data-theme-choice='neon']");
+    if (!neonBtn) throw new Error("Missing neon button");
     neonBtn.dispatchEvent(new win.Event("click", { bubbles: true }) as unknown as Event);
     expect(doc.documentElement.classList.contains("dark")).toBe(true);
     expect(doc.documentElement.classList.contains("neon")).toBe(true);

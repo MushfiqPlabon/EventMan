@@ -53,9 +53,7 @@ class RoleService:
         return result
 
     @staticmethod
-    def can_manage_object(
-        user: AbstractBaseUser | AnonymousUser, owner_id: int | None
-    ) -> bool:
+    def can_manage_object(user: AbstractBaseUser | AnonymousUser, owner_id: int | None) -> bool:
         if RoleService.is_admin(user):
             return True
         return (

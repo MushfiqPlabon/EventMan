@@ -112,9 +112,7 @@ def test_organizer_cannot_access_admin_or_edit_other_organizer_event_or_category
     assert client.post(reverse("events-delete", kwargs={"pk": other_event.pk})).status_code == 403
 
     assert client.get(reverse("categories-update", kwargs={"pk": other_cat.pk})).status_code == 403
-    assert (
-        client.post(reverse("categories-delete", kwargs={"pk": other_cat.pk})).status_code == 403
-    )
+    assert client.post(reverse("categories-delete", kwargs={"pk": other_cat.pk})).status_code == 403
     assert (
         client.get(reverse("categories-update", kwargs={"pk": unowned_cat.pk})).status_code == 403
     )

@@ -312,9 +312,11 @@ EventMan uses Vercel's native Django WSGI integration without deprecated `builds
 ## Verification Gates
 
 ```bash
+bunx @biomejs/biome check
 bun run build
 bun test
 uv run ruff check .
+uv run ruff format --check .
 uv run mypy eventMan events conftest.py
 uv run python manage.py check
 uv run python manage.py check --deploy
