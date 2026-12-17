@@ -91,3 +91,20 @@ def test_vercel_env_hardens_hosts_proxy_headers_pooling_and_mailers(
     assert not (Path(__file__).resolve().parents[2] / "eventMan" / "asgi.py").exists()
     assert loaded["CACHES"]["default"]["OPTIONS"]["SOCKET_CONNECT_TIMEOUT"] == 2
     assert loaded["CACHES"]["default"]["OPTIONS"]["SOCKET_TIMEOUT"] == 2
+
+
+def test_vercel_redis_url_fallback_configures_django_redis(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setenv("SECRET_KEY", "test-vercel-secret-key-with-sufficient-entropy-12345")
+    monkeypatch.setenv("DEBUG", "False")
+    monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@localhost:5432/eventman")
+    monkeypatch.setenv("CACHE_URL", "")
+    monkeypatch.setenv("REDIS_URL", "rediss://default:token@example.upstash.io:6379")
+
+    loaded = _load_isolated_settings()
+
+    assert loaded["CACHE_URL"] == "rediss://default:token@example.upstash.io:6379"
+    cache_cfg = loaded["CACHES"]["default"]
+    assert cache_cfg["BACKEND"] == "django_redis.cache.RedisCache"
+    assert cache_cfg["LOCATION"] == "rediss://default:token@example.upstash.io:6379"
+    assert cache_cfg["OPTIONS"]["SOCKET_CONNECT_TIMEOUT"] == 2
+    assert cache_cfg["OPTIONS"]["SOCKET_TIMEOUT"] == 2

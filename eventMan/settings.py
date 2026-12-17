@@ -111,10 +111,12 @@ if DATABASES["default"].get("ENGINE") == "django.db.backends.postgresql":
     if env.bool("DB_SSL_REQUIRE", default=False):
         DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"
 
-CACHE_URL: str = env.str("CACHE_URL", default="")
+CACHE_URL: str = (
+    env.str("CACHE_URL", default="").strip() or env.str("REDIS_URL", default="").strip()
+)
 CACHE_SOCKET_TIMEOUT_SECONDS: int = env.int("CACHE_SOCKET_TIMEOUT_SECONDS", default=2)
 CACHES: dict[str, dict[str, Any]] = {
-    "default": env.cache("CACHE_URL", default="locmemcache://"),
+    "default": environ.Env.cache_url_config(CACHE_URL or "locmemcache://"),
 }
 if CACHES["default"].get("BACKEND") == "django_redis.cache.RedisCache":
     redis_options = CACHES["default"].setdefault("OPTIONS", {})

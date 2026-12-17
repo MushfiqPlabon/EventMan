@@ -62,9 +62,8 @@ Configure `DEBUG=False`, a high-entropy `SECRET_KEY`, `DATABASE_URL`, `CACHE_URL
 EventMan uses Vercel's native Django WSGI integration without deprecated `builds`/`routes` blocks:
 
 - **Runtime & Entrypoint:** `.python-version` (`3.14`), `[tool.vercel]` (`entrypoint = "eventMan.wsgi:application"`) and `[tool.vercel.scripts]` build hook in `pyproject.toml`, `eventMan/wsgi.py` (`app = application`), `vercel.json` (`"framework": "django"`), and `.vercelignore`.
-- **Required External Services (Read-Only Filesystem):** Provision managed PostgreSQL (`DATABASE_URL`), Redis (`CACHE_URL`), Cloudinary (`CLOUDINARY_URL`), SMTP (`EMAIL_URL`, e.g., `smtp+tls://...`), `SITE_BASE_URL`, and `DEBUG=False`. Leave `TASKS_BACKEND` at the default `ImmediateBackend` unless an external queue worker is deployed. When `VERCEL=1`, `settings.py` automatically registers `VERCEL_URL` / `VERCEL_PROJECT_PRODUCTION_URL` in `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`, enables `SECURE_PROXY_SSL_HEADER`, and defaults `DB_CONN_MAX_AGE` to `0`.
+- **Required External Services (Read-Only Filesystem):** Provision managed PostgreSQL (`DATABASE_URL`), Redis (`CACHE_URL` or `REDIS_URL`), Cloudinary (`CLOUDINARY_URL`), SMTP (`EMAIL_URL`, e.g., `smtp+tls://...`), `SITE_BASE_URL`, and `DEBUG=False`. Leave `TASKS_BACKEND` at the default `ImmediateBackend` unless an external queue worker is deployed. When `VERCEL=1`, `settings.py` automatically registers `VERCEL_URL` / `VERCEL_PROJECT_PRODUCTION_URL` in `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`, enables `SECURE_PROXY_SSL_HEADER`, and defaults `DB_CONN_MAX_AGE` to `0`.
 - **Dashboard Env-Var Migration (`main` → current schema):**
-  - Replace `REDIS_URL` → `CACHE_URL`
   - Replace `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` → `CLOUDINARY_URL`
   - Replace `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` → `EMAIL_URL`
   - Remove obsolete keys: `REDIS_TOKEN`, `CLOUDINARY_ENABLED`, `FORCE_WHITENOISE`, `JWT_ACCESS_TOKEN_LIFETIME_MINUTES`, `JWT_REFRESH_TOKEN_LIFETIME_DAYS`
